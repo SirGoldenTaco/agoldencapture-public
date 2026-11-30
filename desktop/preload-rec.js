@@ -1,0 +1,8 @@
+const { contextBridge, ipcRenderer } = require("electron");
+contextBridge.exposeInMainWorld("rec", {
+  init: () => ipcRenderer.invoke("rec-init"),
+  chunk: (buf) => ipcRenderer.send("rec-chunk", buf),
+  state: (state, info) => ipcRenderer.send("rec-state", state, info),
+  bar: (cmd) => ipcRenderer.send("rec-bar", cmd),
+  onCmd: (cb) => ipcRenderer.on("rec-cmd", (_e, cmd, data) => cb(cmd, data)),
+});

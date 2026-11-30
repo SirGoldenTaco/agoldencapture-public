@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>aGoldenCapture</title>
+<style>
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;cursor:none;user-select:none}
+  #shot{position:fixed;left:0;top:0;width:100%;height:100%;display:block;pointer-events:none}
+  #c{position:fixed;left:0;top:0;width:100%;height:100%}
+  #hint{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:rgba(20,22,26,.88);color:#eceef2;border:1px solid #e3b341;border-radius:999px;padding:7px 16px;font:600 13px system-ui,sans-serif;pointer-events:none;white-space:nowrap;transition:opacity .2s}
+</style>
+</head>
+<body>
+<img id="shot" alt="">
+<canvas id="c"></canvas>
+<div id="hint"></div>
+<script>
+"use strict";
+(async () => {
+  const init = await window.overlay.init();
+  if (!init) { window.overlay.done(null); return; }
+  const mode = init.mode;
+  let W = init.width, H = init.height;
+  const shot = document.getElementById("shot"), c = document.getElementById("c"), g = c.getContext("2d"), hint = document.getElementById("hint");
+  let dpr = window.devicePixelRatio || 1;
+  // The drawing surface always matches the window exactly. Windows can open the window a little shorter (it leaves room
+  // for the taskbar) and stretch it to the whole screen a moment later: without re-measuring, everything drawn would be
+  // stretched too, and the crosshair would sit lower than the mouse.
+  function layout() { dpr = window.devicePixelRatio || 1; W = innerWidth; H = innerHeight; c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  layout();
+  hint.textContent = mode === "color" ? "Click a colour to copy it · Esc to cancel" : mode === "record" ? "Drag the area to record, or click a window · click empty space for the whole screen · Esc to cancel" : "Drag to select, or click a window · Esc to cancel";
+  // the frozen screen, also kept at full size to read pixels for the magnifier
+  const img = new Image();
+  await new Promise((r) => { img.onload = r; img.onerror = r; img.src = "data:image/jpeg;base64," + init.image; });
+  shot.src = img.src;
+  const px = document.createElement("canvas"); px.width = img.naturalWidth; px.height = img.naturalHeight;
+  const pg = px.getContext("2d", { willReadFrequently: true }); pg.drawImage(img, 0, 0);
+  let kx = img.naturalWidth / W, ky = img.naturalHeight / H;
+  addEventListener("resize", () => { layout(); kx = img.naturalWidth / W; ky = img.naturalHeight / H; draw(); });
+
+  let mx = -1, my = -1, down = null, sel = null, hover = null, done = false;
+  const windowAt = (x, y) => init.windows.find((w) => x >= w.x && y >= w.y && x < w.x + w.w && y < w.y + w.h) || null;
+  const clampRect = (r) => { const x = Math.max(0, r.x), y = Math.max(0, r.y); return { x, y, w: Math.min(W, r.x + r.w) - x, h: Math.min(H, r.y + r.h) - y }; };
+  const colorAt = (x, y) => { const d = pg.getImageData(Math.min(px.width - 1, Math.max(0, Math.floor(x * kx))), Math.min(px.height - 1, Math.max(0, Math.floor(y * ky))), 1, 1).data; return "#" + [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, "0")).join("").toUpperCase(); };
+
+  function draw() {
+    // re-measure every time: a change of scaling or zoom doesn't always announce itself with a resize
+    if (innerWidth !== W || innerHeight !== H || (window.devicePixelRatio || 1) !== dpr) { layout(); kx = img.naturalWidth / W; ky = img.naturalHeight / H; }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+    const r = sel || (mode !== "color" && !down ? hover : null);
+    if (mode !== "color") {
+      g.fillStyle = "rgba(0,0,0,.45)";
+      if (r) { g.beginPath(); g.rect(0, 0, W, H); g.rect(r.x, r.y, r.w, r.h); g.fill("evenodd"); }
+      else g.fillRect(0, 0, W, H);
+      if (r) {
+        g.strokeStyle = "#e3b341"; g.lineWidth = 2; g.setLineDash(sel ? [] : [6, 4]); g.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2); g.setLineDash([]);
+        const label = Math.round(r.w * kx) + " × " + Math.round(r.h * ky);
+        g.font = "600 13px system-ui,sans-serif"; const tw = g.measureText(label).width + 14;
+        let lx = r.x, ly = r.y - 26; if (ly < 4) ly = r.y + 6; if (lx + tw > W) lx = W - tw - 4;
+        g.fillStyle = "rgba(20,22,26,.9)"; g.fillRect(lx, ly, tw, 22); g.fillStyle = "#e3b341"; g.textBaseline = "middle"; g.fillText(label, lx + 7, ly + 11);
+      }
+    }
+    if (mx < 0) return;
+    if (!sel || down) {     // crosshair
+      g.strokeStyle = "rgba(227,179,65,.7)"; g.lineWidth = 1; g.beginPath(); g.moveTo(mx + .5, 0); g.lineTo(mx + .5, H); g.moveTo(0, my + .5); g.lineTo(W, my + .5); g.stroke();
+    }
+    // the pointer itself is drawn here (the Windows one is hidden), so it can never sit beside the lines
+    g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,.75)"; g.beginPath(); g.moveTo(mx + .5, my - 11); g.lineTo(mx + .5, my + 12); g.moveTo(mx - 11, my + .5); g.lineTo(mx + 12, my + .5); g.stroke();
+    g.lineWidth = 1; g.strokeStyle = "#fff"; g.beginPath(); g.moveTo(mx + .5, my - 10); g.lineTo(mx + .5, my + 11); g.moveTo(mx - 10, my + .5); g.lineTo(mx + 11, my + .5); g.stroke();
+    // magnifier: 15 x 15 screen pixels, blown up
+    const N = 15, Z = 9, S = N * Z;
+    let bx = mx + 22, by = my + 22; if (bx + S + 4 > W) bx = mx - S - 22; if (by + S + 30 > H) by = my - S - 48;
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = "#14161a"; g.fillRect(bx - 2, by - 2, S + 4, S + 28);
+    g.drawImage(px, Math.floor(mx * kx) - (N >> 1), Math.floor(my * ky) - (N >> 1), N, N, bx, by, S, S);
+    g.strokeStyle = "#e3b341"; g.lineWidth = 1; g.strokeRect(bx + (N >> 1) * Z + .5, by + (N >> 1) * Z + .5, Z - 1, Z - 1);
+    g.strokeStyle = "#2c3038"; g.strokeRect(bx - 1.5, by - 1.5, S + 3, S + 27);
+    const col = colorAt(mx, my);
+    g.fillStyle = col; g.fillRect(bx + 4, by + S + 6, 14, 14); g.strokeStyle = "#555"; g.strokeRect(bx + 4.5, by + S + 6.5, 13, 13);
+    g.fillStyle = "#eceef2"; g.font = "12px ui-monospace,Consolas,monospace"; g.textBaseline = "middle";
+    g.fillText(mode === "color" ? col : col + "  " + Math.round(mx * kx) + "," + Math.round(my * ky), bx + 24, by + S + 13);
+  }
+  function finish(r) { if (done) return; done = true; window.overlay.done(r); }
+
+  // Several monitors: only the screen the mouse is on shows the crosshair, and a screen the mouse has left clears its own.
+  let lastNative = 0, nudged = 0;
+  function away() { if (down) return; mx = -1; my = -1; hover = null; draw(); }
+  document.documentElement.addEventListener("mouseleave", away);
+  if (window.overlay.onActive) window.overlay.onActive((on) => { if (!on) away(); });
+  // the app also reports where the mouse is, for when Windows doesn't send moves to a screen that isn't in front yet
+  if (window.overlay.onPoint) window.overlay.onPoint((x, y) => { if (Date.now() - lastNative > 150 && Date.now() - nudged > 400) move(x, y); });
+  addEventListener("mousemove", (e) => { lastNative = Date.now(); move(e.clientX, e.clientY); });
+  function move(x, y) {
+    mx = Math.max(0, Math.min(W - 1, x)); my = Math.max(0, Math.min(H - 1, y));
+    if (my < 60) hint.style.opacity = "0"; else hint.style.opacity = "1";
+    if (down) { const x = Math.min(down.x, mx), y = Math.min(down.y, my), w = Math.abs(mx - down.x), h = Math.abs(my - down.y); sel = w > 3 || h > 3 ? { x, y, w, h } : null; }
+    else if (mode !== "color") { const w = windowAt(mx, my); hover = w ? clampRect(w) : null; }
+    draw();
+  }
+  addEventListener("mousedown", (e) => {
+    if (e.button === 2) return finish(null);
+    if (e.button !== 0) return;
+    if (mode === "color") return finish({ color: colorAt(e.clientX, e.clientY) });
+    down = { x: e.clientX, y: e.clientY }; sel = null; draw();
+  });
+  addEventListener("mouseup", (e) => {
+    if (e.button !== 0 || !down) return;
+    const r = sel && sel.w > 3 && sel.h > 3 ? sel : hover || { x: 0, y: 0, w: W, h: H };
+    down = null;
+    finish({ x: r.x, y: r.y, w: r.w, h: r.h });
+  });
+  addEventListener("contextmenu", (e) => { e.preventDefault(); finish(null); });
+  addEventListener("keydown", (e) => {
+    if (e.key === "Escape") return finish(null);
+    if (e.key === "Enter" && mode !== "color") return finish(hover ? hover : { x: 0, y: 0, w: W, h: H });
+    if (mx < 0) return;                      // the mouse is on another screen: that one handles the keys
+    const step = e.shiftKey ? 10 : 1;       // arrow keys move the pointer's reading by a pixel, for precise picks
+    if (e.key === "ArrowLeft") mx = Math.max(0, mx - step); else if (e.key === "ArrowRight") mx = Math.min(W - 1, mx + step);
+    else if (e.key === "ArrowUp") my = Math.max(0, my - step); else if (e.key === "ArrowDown") my = Math.min(H - 1, my + step); else return;
+    nudged = Date.now();
+    if (down) { const x = Math.min(down.x, mx), y = Math.min(down.y, my); sel = { x, y, w: Math.abs(mx - down.x), h: Math.abs(my - down.y) }; }
+    draw();
+  });
+  addEventListener("blur", () => { /* another monitor's overlay took the focus: stay open until one of them finishes */ });
+  draw();
+})();
+</script>
+</body>
+</html>

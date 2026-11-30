@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src mediastream: blob:; script-src 'unsafe-inline'">
+<title>Recorder</title>
+</head>
+<body>
+<video id="v" muted playsinline></video>
+<canvas id="c"></canvas>
+<script>
+"use strict";
+/* Hidden window: records the screen Windows hands over. It gets everything ready, then waits for ▶ on the bar ("go"). A region is cut out by drawing each frame on a canvas and
+ * recording the canvas; the full screen is recorded as it comes. The file leaves in pieces every second. */
+(async () => {
+  const fail = (e) => window.rec.state("error", { message: String((e && e.message) || e), mime: used });
+  let used = "";
+  try {
+    const init = await window.rec.init();
+    if (!init) return;
+    const fps = Math.max(5, Math.min(60, init.fps || 30));
+    const video = { mandatory: { chromeMediaSource: "desktop", chromeMediaSourceId: init.sourceId, minFrameRate: fps, maxFrameRate: fps,
+      minWidth: Math.round(init.screen.w * init.scale), maxWidth: Math.round(init.screen.w * init.scale), minHeight: Math.round(init.screen.h * init.scale), maxHeight: Math.round(init.screen.h * init.scale) } };
+    if (!init.cursor) video.cursor = "never";
+    let src;
+    try { src = await navigator.mediaDevices.getUserMedia({ audio: init.audio ? { mandatory: { chromeMediaSource: "desktop" } } : false, video }); }
+    catch (e) { if (!init.audio) throw e; src = await navigator.mediaDevices.getUserMedia({ audio: false, video }); }     // no sound device: record without sound
+    let stream = src, timer = 0;
+    if (init.crop) {
+      const v = document.getElementById("v"), c = document.getElementById("c");
+      v.srcObject = new MediaStream(src.getVideoTracks()); await v.play();
+      const kx = v.videoWidth / init.screen.w, ky = v.videoHeight / init.screen.h;
+      const sx = Math.round(init.crop.x * kx), sy = Math.round(init.crop.y * ky);
+      const sw = Math.max(2, Math.round(init.crop.w * kx) & ~1), sh = Math.max(2, Math.round(init.crop.h * ky) & ~1);      // even sizes: video encoders need them
+      c.width = sw; c.height = sh;
+      const g = c.getContext("2d", { alpha: false });
+      const paint = () => g.drawImage(v, sx, sy, sw, sh, 0, 0, sw, sh);
+      paint(); timer = setInterval(paint, 1000 / fps);
+      stream = c.captureStream(fps);
+      for (const t of src.getAudioTracks()) stream.addTrack(t);
+    }
+    const types = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];
+    used = types.find((t) => MediaRecorder.isTypeSupported(t)) || "";
+    const px = init.crop ? document.getElementById("c").width * document.getElementById("c").height : init.screen.w * init.screen.h * init.scale * init.scale;
+    const mr = new MediaRecorder(stream, { mimeType: used || undefined, videoBitsPerSecond: (() => { const q = { small: [0.05, 1e6, 8e6], balanced: [0.11, 2e6, 24e6], high: [0.2, 4e6, 50e6], best: [0.35, 8e6, 100e6] }[init.quality] || [0.11, 2e6, 24e6]; return Math.round(Math.max(q[1], Math.min(q[2], px * fps * q[0]))); })(), audioBitsPerSecond: 160000 });
+    let pending = Promise.resolve();
+    mr.ondataavailable = (e) => { if (e.data && e.data.size) pending = pending.then(() => e.data.arrayBuffer()).then((b) => window.rec.chunk(b)).catch(() => {}); };
+    mr.onerror = (e) => fail(e.error || "The recorder stopped.");
+    mr.onstop = async () => { clearInterval(timer); await pending; for (const t of src.getTracks()) t.stop(); window.rec.state("stopped", { mime: mr.mimeType || used }); };
+    src.getVideoTracks()[0].onended = () => { if (mr.state !== "inactive") mr.stop(); };
+    let begun = false;
+    window.rec.onCmd((cmd) => { try { if (cmd === "go" && !begun) { begun = true; mr.start(1000); window.rec.state("started", { mime: used }); } else if (cmd === "stop" && mr.state !== "inactive") mr.stop(); else if (cmd === "pause" && mr.state === "recording") mr.pause(); else if (cmd === "resume" && mr.state === "paused") mr.resume(); } catch (e) { fail(e); } });
+    window.rec.state("ready", { mime: used });
+  } catch (e) { fail(e); }
+})();
+</script>
+</body>
+</html>

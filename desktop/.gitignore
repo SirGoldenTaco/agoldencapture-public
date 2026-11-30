@@ -1,0 +1,5 @@
+dist/
+native/
+node_modules/
+update-config.json
+web/

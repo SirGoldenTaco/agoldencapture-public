@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Recording</title>
+<style>
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:600 14px system-ui,sans-serif;color:#eceef2;user-select:none}
+  .bar{position:fixed;inset:4px;background:rgba(20,22,26,.94);border:1px solid #e3b341;border-radius:12px;display:flex;align-items:center;gap:8px;padding:0 10px;-webkit-app-region:drag}
+  .dot{width:11px;height:11px;border-radius:50%;background:#ff5a52;animation:b 1.1s infinite}
+  .paused .dot{animation:none;background:#9aa1ad}
+  @keyframes b{50%{opacity:.25}}
+  #t{font-variant-numeric:tabular-nums;min-width:52px}
+  #k{color:#9aa1ad;font-weight:500;font-size:12.5px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  button{-webkit-app-region:no-drag;font:inherit;border:0;border-radius:8px;padding:6px 11px;cursor:pointer;background:#e3b341;color:#1b1503}
+  button.g{background:transparent;color:#eceef2;border:1px solid #2c3038;font-weight:500;padding:6px 9px}
+  button.g:hover{border-color:#e3b341}
+  button:disabled{opacity:.5;cursor:default}
+  /* before ▶: no blinking dot, no pause or stop yet */
+  .waiting .dot{animation:none;background:#9aa1ad}.waiting #pause,.waiting #stop{display:none}
+  .bar:not(.waiting) #go{display:none}
+</style>
+</head>
+<body>
+<div class="bar waiting" id="bar"><span class="dot"></span><span id="t">0:00</span><span id="k">Getting ready…</span>
+  <button class="g" id="pause" title="Pause">❚❚</button><button class="g" id="x" title="Cancel">✕</button><button id="go" title="Start recording" disabled>▶ Start</button><button id="stop">Stop</button></div>
+<script>
+"use strict";
+let started = 0, pausedAt = 0, pausedTotal = 0;
+const $ = (id) => document.getElementById(id);
+setInterval(() => { if (!started) return; const s = Math.floor(((pausedAt || Date.now()) - started - pausedTotal) / 1000); $("t").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }, 250);
+window.rec.onCmd((cmd, d) => {
+  if (cmd === "ready") { $("go").disabled = false; $("k").textContent = "Press ▶ to start"; }
+  else if (cmd === "togglePause") $("pause").click();
+  else if (cmd === "started") { started = Date.now(); $("bar").classList.remove("waiting"); $("k").textContent = d && d.kind === "gif" ? "Recording a GIF" : "Recording"; }
+});
+$("go").onclick = () => { $("go").disabled = true; $("k").textContent = "Starting…"; window.rec.bar("go"); };
+$("stop").onclick = () => { $("k").textContent = "Saving…"; window.rec.bar("stop"); };
+$("x").onclick = () => window.rec.bar("discard");
+$("pause").onclick = () => {
+  if (!started) return;
+  if (pausedAt) { pausedTotal += Date.now() - pausedAt; pausedAt = 0; window.rec.bar("resume"); $("pause").textContent = "❚❚"; $("bar").classList.remove("paused"); $("k").textContent = "Recording"; }
+  else { pausedAt = Date.now(); window.rec.bar("pause"); $("pause").textContent = "▶"; $("bar").classList.add("paused"); $("k").textContent = "Paused"; }
+};
+</script>
+</body>
+</html>

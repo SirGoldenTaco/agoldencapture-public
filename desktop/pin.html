@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Pinned capture</title>
+<style>
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#14161a;-webkit-app-region:drag;user-select:none}
+  img{width:100%;height:100%;display:block;object-fit:fill;pointer-events:none}
+  body{outline:1px solid #e3b341;outline-offset:-1px}
+  #x{position:fixed;right:6px;top:6px;-webkit-app-region:no-drag;border:0;border-radius:50%;width:24px;height:24px;background:rgba(20,22,26,.85);color:#eceef2;font:600 13px system-ui;cursor:pointer;opacity:0;transition:opacity .15s}
+  body:hover #x{opacity:1}
+  #tip{position:fixed;left:6px;bottom:6px;background:rgba(20,22,26,.85);color:#9aa1ad;font:12px system-ui;padding:3px 8px;border-radius:6px;opacity:0;transition:opacity .15s;pointer-events:none}
+  body:hover #tip{opacity:1}
+</style>
+</head>
+<body>
+<img id="i" alt="">
+<button id="x" title="Close (Esc)">✕</button>
+<div id="tip">Drag to move · wheel to resize · Ctrl+C copies · Esc closes</div>
+<script>
+"use strict";
+window.pin.init().then((u) => { if (u) document.getElementById("i").src = u; else window.pin.cmd("close"); });
+document.getElementById("x").onclick = () => window.pin.cmd("close");
+addEventListener("keydown", (e) => { if (e.key === "Escape") window.pin.cmd("close"); else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") window.pin.cmd("copy"); else if (e.key === "+" || e.key === "=") window.pin.cmd("zoom+"); else if (e.key === "-") window.pin.cmd("zoom-"); });
+addEventListener("wheel", (e) => { window.pin.cmd(e.deltaY < 0 ? "zoom+" : "zoom-"); }, { passive: true });
+setTimeout(() => { document.getElementById("tip").style.display = "none"; }, 6000);
+</script>
+</body>
+</html>

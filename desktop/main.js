@@ -1,0 +1,803 @@
+/*
+ * aGoldenCapture for Windows: screenshots (region, window, full screen), a recorder (MP4 or GIF), a colour picker,
+ * text from the screen (OCR) and pinned captures, on global hotkeys, from the tray. The window (web/index.html, the
+ * page) holds the editor, the history and the settings.
+ *
+ *   overlay.html   the frozen screen you select a region / window / colour on (one window per monitor)
+ *   recorder.html  hidden: records the screen (cropped to the region) and hands the file over in pieces
+ *   recbar.html    the little bar with the timer and Stop while recording
+ *   pin.html       a capture kept on top of everything
+ *   aghelper.exe   the helper program (helper/AgHelper.cs, built with the app): window positions (for snapping and window capture) and Windows' OCR
+ */
+const { app, BrowserWindow, ipcMain, net, shell, Tray, Menu, nativeImage, globalShortcut, screen, desktopCapturer, Notification, protocol, dialog, session } = require("electron");
+require("electron").app.on("session-created", (s) => { try { s.setSpellCheckerEnabled(false); s.setSpellCheckerLanguages([]); } catch (e) {} });   // no spelling dictionary downloaded from Google when the app opens
+const clipboard = require("./clip");      // the clipboard the same way on every Electron version (await it)
+
+// Ctrl + / Ctrl - / Ctrl 0 change the text size (each aGolden page handles it), instead of Electron's own zoom
+app.on("web-contents-created", (_e, wc) => {
+  wc.on("before-input-event", (e, i) => {
+    if (i.type === "keyDown" && (i.control || i.meta) && !i.alt && ["+", "=", "-", "_", "0"].includes(i.key)) {
+      e.preventDefault();
+      wc.executeJavaScript(`window.agTextSize && agTextSize.key(${JSON.stringify(i.key)})`).catch(() => {});
+    }
+  });
+});
+
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const crypto = require("crypto");
+const { spawn } = require("child_process");
+
+const APP = "aGoldenCapture";
+const RELEASES = "https://api.github.com/repos/SirGoldenTaco/agoldencapture-public/releases/latest";
+const EXE_NAME = process.platform === "linux" ? "aGoldenCapture.AppImage" : "aGoldenCapture.exe";          // the file to download from a release
+const startHidden = process.argv.includes("--hidden");
+
+let token = "";
+try { token = JSON.parse(fs.readFileSync(path.join(__dirname, "update-config.json"), "utf8")).token || ""; } catch {}
+let exeAssetUrl = null;
+let win = null, tray = null, quitting = false;
+
+protocol.registerSchemesAsPrivileged([{ scheme: "cap", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
+if (!require("./single").claim(app, "aGoldenCapture")) return;      // one copy at a time: a second one offers to show or force-close the open one
+app.on("second-instance", () => showWindow());
+
+/* ---------------------------------------------------------------- error log (kept on this device only) */
+const LOG_URL = "", LOG_KEY = "";
+let logBuf = [], logTimer = 0;
+function alog(line, urgent) {
+  const d = new Date(), z = (n) => String(n).padStart(2, "0");
+  logBuf.push(`${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}  [main] ${String(line).slice(0, 3000)}`);
+  if (logBuf.length > 300) logBuf.splice(0, logBuf.length - 300);
+  clearTimeout(logTimer); logTimer = setTimeout(flushLog, urgent ? 500 : 15000);
+}
+function flushLog(urgent) {
+  if (!LOG_URL) return;
+  if (!logBuf.length) return;
+  const lines = logBuf.splice(0);
+  fetch(LOG_URL, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ app: "agoldencapture", device: "Windows", version: app.getVersion(), lines }) })
+    .catch(() => { logBuf = lines.concat(logBuf).slice(-300); });
+}
+process.on("uncaughtException", (e) => alog("crash avoided: " + (e && e.stack || e), true));
+process.on("unhandledRejection", (e) => alog("unhandled: " + (e && e.stack || e), true));
+
+/* ------------------------------------------------------------------ settings and history (userData) */
+const DATA = () => app.getPath("userData");
+const HOTKEYS = { region: "", window: "", full: "", record: "", gif: "", color: "", ocr: "", qr: "", scroll: "", fixed: "", pause: "" };
+const DEFAULTS = {
+  folder: "", hotkeys: HOTKEYS, startup: false, fixed: null,       // fixed: the set region {display, x, y, width, height}
+  afterShot: { save: false, copy: false, edit: false, notify: false },      // what happens after a screenshot
+  afterRec: { notify: false },
+  hideSelf: false,
+  editorWindow: false,            // everything opens inside the main window (on: the editor gets its own window, one per picture)                 // the app's own window is left out of every capture (like OBS), so it doesn't have to hide first
+  cursor: false, recFps: 30, recAudio: false, gifFps: 20, gifWidth: 720, delay: 0,
+  recQuality: "balanced",        // video sharpness (bitrate): small, balanced, high, best
+  sort: { date: "month", app: false, type: false },        // folders inside the captures folder
+};
+let S = JSON.parse(JSON.stringify(DEFAULTS)), H = [];     // H: newest last, {id, path, name, kind, at, size, link, w, h}
+function loadData() {
+  try { const j = JSON.parse(fs.readFileSync(path.join(DATA(), "settings.json"), "utf8"));
+    S = Object.assign({}, DEFAULTS, j, { hotkeys: Object.assign({}, HOTKEYS, j.hotkeys), afterShot: Object.assign({}, DEFAULTS.afterShot, j.afterShot), afterRec: Object.assign({}, DEFAULTS.afterRec, j.afterRec), sort: Object.assign({}, DEFAULTS.sort, j.sort) }); } catch {}
+  if (!S.inAppV1) { S.inAppV1 = true; S.editorWindow = false; try { writeJson("settings.json", S); } catch {} }      // once: the editor moves into the main window (Settings can bring its own window back)
+  try { H = JSON.parse(fs.readFileSync(path.join(DATA(), "history.json"), "utf8")); if (!Array.isArray(H)) H = []; } catch { H = []; }
+}
+const writeJson = (name, v) => { try { fs.writeFileSync(path.join(DATA(), name + ".tmp"), JSON.stringify(v)); fs.renameSync(path.join(DATA(), name + ".tmp"), path.join(DATA(), name)); } catch (e) { alog("save " + name + " failed: " + e.message); } };
+const saveSettings = () => writeJson("settings.json", S);
+const saveHistory = () => { if (H.length > 3000) H = H.slice(-3000); writeJson("history.json", H); };
+/* Files you make go to Documents\<the app's name> unless you chose a folder. A folder this app used before (another
+   default) stays in use while it holds files, so an update never moves them by itself. */
+const docsDefault = (name, before) => { const def = path.join(app.getPath("documents"), name); if (before && before !== def) { try { if (require("fs").readdirSync(before).length) return before; } catch {} } return def; };
+const folder = () => S.folder || docsDefault(APP, path.join(app.getPath("pictures"), APP));
+function stamp() { const d = new Date(), z = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}-${z(d.getSeconds())}`; }
+/* Sorting captures into folders (Settings → Files): by kind (Screenshots, Videos, GIFs), by the program that was in front,
+   and by year, month (the default) or day. captures\Screenshots\Brave Browser\2026-11\Capture_….png */
+let frontApp = "";
+async function noteApp() {                      // read the moment a capture starts, before any of our windows comes up
+  frontApp = "";
+  if (!(S.sort && S.sort.app)) return;
+  const r = await ask("app", 1200);
+  const n = r && r.name ? String(r.name) : "";
+  frontApp = /^(aGoldenCapture|electron)$/i.test(n) || (r && /^(aGoldenCapture|electron)$/i.test(r.exe || "")) ? "" : r && /^explorer$/i.test(r.exe || "") ? "File Explorer" : n;
+}
+const cleanDir = (s) => String(s || "").replace(/[\\/:*?"<>|\x00-\x1f]/g, " ").replace(/\s+/g, " ").trim().replace(/^\.+|\.+$/g, "").slice(0, 60).trim();
+function sortedDir(prefix, ext) {
+  const o = S.sort || {}, d = new Date(), z = (n) => String(n).padStart(2, "0"), parts = [folder()];
+  if (o.type) parts.push(/^GIF/.test(prefix) || ext === "gif" ? "GIFs" : ext === "mp4" || ext === "webm" ? "Videos" : "Screenshots");
+  if (o.app) { const a = cleanDir(frontApp); if (a) parts.push(a); }
+  const by = o.date || "month";
+  if (by === "year") parts.push(String(d.getFullYear()));
+  else if (by === "month") parts.push(d.getFullYear() + "-" + z(d.getMonth() + 1));
+  else if (by === "day") parts.push(d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()));
+  return path.join(...parts);
+}
+function newFile(prefix, ext) {
+  const dir = sortedDir(prefix, ext);
+  fs.mkdirSync(dir, { recursive: true });
+  let p = path.join(dir, `${prefix}_${stamp()}.${ext}`), i = 2;
+  while (fs.existsSync(p)) p = path.join(dir, `${prefix}_${stamp()}_${i++}.${ext}`);
+  return p;
+}
+function addHistory(file, kind, extra) {
+  let size = 0; try { size = fs.statSync(file).size; } catch {}
+  const it = Object.assign({ id: crypto.randomBytes(6).toString("hex"), path: file, name: path.basename(file), kind, at: Date.now(), size, link: "" }, extra || {});
+  H.push(it); saveHistory();
+  return it;
+}
+const byId = (id) => H.find((x) => x.id === id);
+/** Screenshots taken with "Keep it in the captures folder" off (and never saved from the editor): their files are
+    deleted when the app closes, and any left over from before when it opens. */
+function dropTemp() {
+  const gone = H.filter((x) => x.temp); if (!gone.length) return;
+  for (const it of gone) { try { fs.unlinkSync(it.path); } catch {} }
+  H = H.filter((x) => !x.temp); saveHistory();
+}
+const tellPage = (name, data) => { if (win && !win.isDestroyed()) win.webContents.send("cap-event", name, data); };
+function notify(title, body, onClick) {
+  try { const n = new Notification({ title, body, icon: path.join(__dirname, "icon.png"), silent: true }); if (onClick) n.on("click", onClick); n.show(); } catch {}
+}
+
+/* Left out of captures: Windows draws the window on screen but leaves it out of every screen capture (WDA_EXCLUDEFROMCAPTURE),
+   ours and other programs' (OBS, Discord screen share, Snipping Tool). Off: the window hides itself before a screenshot. */
+function applyHideSelf() { for (const w of [win, ...editors.values()]) { try { if (w && !w.isDestroyed()) w.setContentProtection(!!S.hideSelf); } catch {} } }
+
+/* The editor in its own window: one window per picture (opening the same picture again brings its window forward).
+   It remembers where it was, like the main window. Closing it refreshes the list in the main window. */
+const editors = new Map();
+function editorWindow(id, draft) {
+  const had = editors.get(id);
+  if (had && !had.isDestroyed()) { if (had.isMinimized()) had.restore(); had.show(); had.focus(); return; }
+  const it = byId(id);
+  const w = new BrowserWindow({ width: 1180, height: 860, minWidth: 520, minHeight: 420, title: (it ? it.name + " – " : "") + "Editor – " + APP, autoHideMenuBar: true, backgroundColor: "#14161a", show: false,
+    icon: path.join(__dirname, "icon.png"), webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  editors.set(id, w);
+  try { if (S.hideSelf) w.setContentProtection(true); } catch {}
+  require("./tray").placement(w, "editor.json");
+  w.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); return { action: "deny" }; });
+  w.webContents.on("will-navigate", (e, url) => { if (String(url).split("#")[0] === String(w.webContents.getURL()).split("#")[0]) return;      // the page reloading itself (a new language): allowed
+    e.preventDefault(); if (/^https?:\/\//.test(url)) shell.openExternal(url); });
+  w.once("ready-to-show", () => { w.show(); w.focus(); });
+  // the X with unsaved edits: ask first (the page says so through beforeunload)
+  w.webContents.on("will-prevent-unload", (e) => {
+    const r = dialog.showMessageBoxSync(w, { type: "warning", title: APP, message: "Leave this edit?", detail: "Your edits aren't saved. Keep them as a draft to finish later (Capture tab → Drafts), or leave without them.", buttons: ["Save as draft", "Leave without saving", "Keep editing"], defaultId: 0, cancelId: 2, noLink: true });
+    if (r === 1) e.preventDefault();
+    else if (r === 0) w.webContents.executeJavaScript("window.__agcSaveDraft && window.__agcSaveDraft()").then((ok) => { if (ok && !w.isDestroyed()) w.destroy(); }).catch(() => {});
+  });
+  w.on("closed", () => { editors.delete(id); tellPage("refresh", {}); });
+  w.loadFile(path.join(__dirname, "web", "index.html"), { query: draft ? { editor: id, draft: String(draft) } : { editor: id } });
+}
+
+/* ------------------------------------------------------------------ the helper program: window positions and OCR
+ * native\aghelper.exe (kit helper/AgHelper.cs, built by this app's own GitHub build): no window, runs nothing else, no
+ * PowerShell. Its answers here are JSON. The same questions as before: fg / app / wins / wheel / ocr. */
+const AH = require("./aghelper");
+const helperStart = () => AH.start();
+const HQ = { fg: "fgrect", app: "app", wins: "wins" };
+async function ask(cmd, ms) {
+  const parts = String(cmd).split(" "), q = HQ[parts[0]] || (parts[0] === "wheel" ? "wheel|" + parts.slice(1).join("|") : parts[0] === "ocr" ? "ocr|" + String(cmd).slice(4) : "");
+  if (!q) return null;
+  const line = await AH.ask(q, ms || 2500);
+  if (line == null) return null;
+  try { return JSON.parse(line); } catch { return null; }
+}
+/** Physical-pixel rectangle (what Windows reports) -> the screen's own units, as Electron's windows use. */
+const toDip = (r) => { try { return screen.screenToDipRect(null, { x: r.x, y: r.y, width: r.w, height: r.h }); } catch { return { x: r.x, y: r.y, width: r.w, height: r.h }; } };
+
+/* ------------------------------------------------------------------ grabbing the screen */
+async function grabDisplay(d) {
+  const size = { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) };
+  const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: size });
+  const src = sources.find((s) => String(s.display_id) === String(d.id)) || (sources.length === 1 ? sources[0] : sources[screen.getAllDisplays().findIndex((x) => x.id === d.id)]);
+  if (!src || src.thumbnail.isEmpty()) throw new Error("Windows didn't hand over the screen picture.");
+  return { image: src.thumbnail, sourceId: src.id };
+}
+function cropTo(image, d, rect) {      // rect in the display's own units, relative to the display
+  const s = image.getSize(), kx = s.width / d.size.width, ky = s.height / d.size.height;
+  const x = Math.max(0, Math.round(rect.x * kx)), y = Math.max(0, Math.round(rect.y * ky));
+  const w = Math.min(s.width - x, Math.round(rect.width * kx)), h = Math.min(s.height - y, Math.round(rect.height * ky));
+  if (w < 1 || h < 1) return null;
+  return image.crop({ x, y, width: w, height: h });
+}
+
+/* ------------------------------------------------------------------ the overlay: pick a region, a window or a colour */
+let overlays = [], picking = null;
+let overlayWatch = null, overlayActive = null;
+// Several monitors: the overlay under the mouse is the one that shows the crosshair and gets the keyboard (arrow keys, Enter, Esc).
+function watchOverlays() {
+  clearInterval(overlayWatch); overlayActive = null;
+  let last = "";
+  overlayWatch = setInterval(() => {
+    try {
+      const pt = screen.getCursorScreenPoint();
+      const hit = overlays.find((o) => { if (o.isDestroyed() || !o.isVisible()) return false; const b = o.capDisplay.bounds; return pt.x >= b.x && pt.y >= b.y && pt.x < b.x + b.width && pt.y < b.y + b.height; });
+      if (!hit) return;
+      if (hit !== overlayActive) {
+        overlayActive = hit;
+        for (const o of overlays) if (!o.isDestroyed()) o.webContents.send("overlay-active", o === hit);
+        hit.focus();
+      }
+      const key = pt.x + "," + pt.y;
+      if (key !== last) { last = key; hit.webContents.send("overlay-point", pt.x - hit.capDisplay.bounds.x, pt.y - hit.capDisplay.bounds.y); }
+    } catch {}
+  }, 30);
+}
+function closeOverlays() { clearInterval(overlayWatch); overlayWatch = null; overlayActive = null; for (const o of overlays.splice(0)) { try { if (!o.isDestroyed()) o.destroy(); } catch {} } }
+/** mode: "region" (screenshot), "record", "color". Resolves {display, rect, image} / {color} / null when cancelled. */
+async function pick(mode) {
+  if (picking) return null;
+  picking = { mode };
+  try {
+    const displays = screen.getAllDisplays();
+    const [shots, wins] = await Promise.all([Promise.all(displays.map((d) => grabDisplay(d).catch(() => null))), ask("wins", 1500)]);
+    const result = await new Promise((resolve) => {
+      picking.resolve = resolve;
+      displays.forEach((d, i) => {
+        if (!shots[i]) return;
+        const o = new BrowserWindow({ x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height, frame: false, transparent: false, resizable: false, movable: false,
+          skipTaskbar: true, alwaysOnTop: true, fullscreenable: false, hasShadow: false, show: false, enableLargerThanScreen: true, backgroundColor: "#000000",
+          webPreferences: { preload: path.join(__dirname, "preload-overlay.js"), contextIsolation: true, sandbox: true } });
+        o.setAlwaysOnTop(true, "screen-saver");
+        o.capDisplay = d; o.capShot = shots[i];
+        const rects = (Array.isArray(wins) ? wins : []).map(toDip).map((r) => ({ x: r.x - d.bounds.x, y: r.y - d.bounds.y, w: r.width, h: r.height }))
+          .filter((r) => r.w > 40 && r.h > 30 && r.x < d.bounds.width && r.y < d.bounds.height && r.x + r.w > 0 && r.y + r.h > 0);
+        o.capInit = { mode, image: shots[i].image.toJPEG(92).toString("base64"), width: d.bounds.width, height: d.bounds.height, windows: rects, index: i };
+        o.loadFile(path.join(__dirname, "overlay.html"));
+        // the main window's zoom (Ctrl + wheel) is shared with every page of the app: the overlay must stay at 100% or the mouse and the picture drift apart
+        o.webContents.on("did-finish-load", () => { try { const z = o.webContents.getZoomFactor(); if (Math.abs(z - 1) > 0.001) { alog("overlay: zoom was " + z + ", reset"); o.webContents.setZoomFactor(1); } o.webContents.setVisualZoomLevelLimits(1, 1); } catch {} });
+        o.setBounds(d.bounds);        // the whole monitor, taskbar included, before the page measures itself
+        o.once("ready-to-show", () => { o.setBounds(d.bounds); o.show(); o.setBounds(d.bounds); overlayActive = null; });
+        o.on("closed", () => { overlays = overlays.filter((x) => x !== o); if (!overlays.length && picking && picking.resolve === resolve) resolve(null); });
+        overlays.push(o);
+      });
+      if (!overlays.length) resolve(null); else watchOverlays();
+    });
+    return result;
+  } catch (e) { alog("pick failed: " + (e.stack || e), true); return null; }
+  finally { closeOverlays(); picking = null; }
+}
+ipcMain.handle("overlay-init", (e) => { const o = BrowserWindow.fromWebContents(e.sender); return o && o.capInit ? o.capInit : null; });
+ipcMain.on("overlay-done", (e, r) => {
+  const o = BrowserWindow.fromWebContents(e.sender);
+  if (!picking || !picking.resolve || !o) return;
+  const resolve = picking.resolve; picking.resolve = null;
+  if (!r) return resolve(null);
+  if (r.color) return resolve({ color: String(r.color) });
+  const d = o.capDisplay;
+  const rect = { x: Math.max(0, Math.round(r.x)), y: Math.max(0, Math.round(r.y)), width: Math.round(r.w), height: Math.round(r.h) };
+  resolve({ display: d, rect, image: o.capShot.image, sourceId: o.capShot.sourceId });
+});
+
+/* ------------------------------------------------------------------ screenshots */
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let busy = false;
+async function shoot(mode) {
+  if (busy || picking || rec) return;
+  busy = true;
+  try {
+    await noteApp();
+    if (S.delay > 0 && mode !== "region") await wait(Math.min(10, S.delay) * 1000);
+    let img = null;
+    if (mode === "fixed") {                                  // the region set beforehand: no dragging, straight to the picture
+      if (!S.fixed) { busy = false; const f = await setFixed(); if (f) notify(APP, "Region set. Press " + (S.hotkeys.fixed || "the hotkey") + " to capture it."); return; }
+      const all = screen.getAllDisplays(), d = all.find((x) => String(x.id) === String(S.fixed.display)) || screen.getPrimaryDisplay();
+      img = cropTo((await grabDisplay(d)).image, d, S.fixed);
+    } else if (mode === "region") {
+      const r = await pick("region"); if (!r) return;
+      img = cropTo(r.image, r.display, r.rect);
+    } else if (mode === "window") {
+      const fg = await ask("fg", 2000);
+      if (!fg || !fg.w) { notify(APP, "Couldn't find the active window. Use the region capture and click the window."); return; }
+      const r = toDip(fg), d = screen.getDisplayMatching(r);
+      const g = await grabDisplay(d);
+      img = cropTo(g.image, d, { x: r.x - d.bounds.x, y: r.y - d.bounds.y, width: r.width, height: r.height });
+    } else {
+      const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+      img = (await grabDisplay(d)).image;
+    }
+    if (!img || img.isEmpty()) return;
+    await afterShot(img, mode);
+  } catch (e) { alog("screenshot (" + mode + ") failed: " + (e.stack || e), true); notify(APP, "That capture failed: " + e.message); }
+  finally { busy = false; }
+}
+/** Lets the person drag the region once; it is remembered (with its screen) for the "set region" capture. */
+async function setFixed() {
+  if (picking || rec) return null;
+  const r = await pick("region"); if (!r) return null;
+  S.fixed = { display: r.display.id, x: Math.round(r.rect.x), y: Math.round(r.rect.y), width: Math.round(r.rect.width), height: Math.round(r.rect.height) };
+  saveSettings(); if (tray) trayMenu();
+  alog("set region: " + S.fixed.width + "x" + S.fixed.height + " at " + S.fixed.x + "," + S.fixed.y);
+  return S.fixed;
+}
+async function afterShot(img, mode) {
+  const A = S.afterShot, size = img.getSize();
+  let it = null;
+  const png = img.toPNG();
+  const file = newFile("Capture", "png");          // always kept: the history and the editor work from the file
+  fs.writeFileSync(file, png);
+  it = addHistory(file, "image", { w: size.width, h: size.height, temp: !A.save });
+  if (A.copy) clipboard.writeImage(img);
+  alog(`screenshot ${mode} ${size.width}x${size.height}`);
+  tellPage("captured", { item: pubItem(it), edit: !!A.edit });
+  if (A.edit) showWindow();
+  else if (!A.save && !A.copy && !A.notify) showWindow();      // nothing else would show it happened: the window comes up with it in Latest
+  else if (A.notify) notify("Screenshot taken", (A.copy ? "Copied. " : "") + "Click to edit it.", () => { showWindow(); tellPage("edit", { id: it.id }); });
+}
+
+/* ------------------------------------------------------------------ recording (MP4, or a GIF made on this computer) */
+let rec = null;      // {win, bar, border, file, stream, kind, started, it}
+async function record(kind) {
+  if (rec && rec.ready && !rec.started) return startRecording();      // set up and waiting for ▶: the hotkey starts it too
+  if (rec) return stopRecording(false);
+  if (busy || picking) return;
+  // a GIF needs ffmpeg: without it the recording doesn't start, and the window says where to get it (Settings → Tools)
+  if (kind === "gif" && !require("./media-engine").has("ffmpeg")) { showWindow(); setTimeout(() => tellPage("needTool", { feature: "Record GIF", tool: "ffmpeg", key: "ffmpeg" }), 400); return; }
+  busy = true;
+  try {
+    await noteApp();
+    const r = await pick("record"); if (!r) return;
+    const d = r.display, full = r.rect.width >= d.bounds.width - 2 && r.rect.height >= d.bounds.height - 2;
+    const ext = "mp4";
+    const file = newFile(kind === "gif" ? "GIF-source" : "Recording", ext);
+    rec = { kind, file, tmp: file + ".part", bytes: 0, started: 0, display: d, rect: r.rect };
+    rec.out = fs.createWriteStream(rec.tmp);
+    // the frame around the region and the bar under it are hidden from the recording itself (content protection)
+    const b = { x: d.bounds.x + r.rect.x, y: d.bounds.y + r.rect.y, width: r.rect.width, height: r.rect.height };
+    if (!full) {
+      rec.border = new BrowserWindow({ x: b.x - 3, y: b.y - 3, width: b.width + 6, height: b.height + 6, frame: false, transparent: true, resizable: false, movable: false, focusable: false,
+        skipTaskbar: true, alwaysOnTop: true, hasShadow: false, show: false, webPreferences: { contextIsolation: true, sandbox: true } });
+      rec.border.setIgnoreMouseEvents(true); rec.border.setAlwaysOnTop(true, "screen-saver"); rec.border.setContentProtection(true);
+      rec.border.loadURL("data:text/html,<body style='margin:0;overflow:hidden;background:transparent'><div style='position:fixed;inset:0;border:3px solid %23e3b341;box-sizing:border-box'></div></body>");
+      rec.border.once("ready-to-show", () => rec && rec.border && rec.border.showInactive());
+    }
+    const barW = 300, barH = 52;
+    let bx = Math.round(b.x + b.width / 2 - barW / 2), by = b.y + b.height + 8;
+    if (by + barH > d.bounds.y + d.bounds.height) by = full ? d.bounds.y + d.bounds.height - barH - 60 : Math.max(d.bounds.y, b.y - barH - 8);
+    bx = Math.max(d.bounds.x + 4, Math.min(bx, d.bounds.x + d.bounds.width - barW - 4));
+    rec.bar = new BrowserWindow({ x: bx, y: by, width: barW, height: barH, frame: false, transparent: true, resizable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: false, show: false,
+      webPreferences: { preload: path.join(__dirname, "preload-rec.js"), contextIsolation: true, sandbox: true } });
+    rec.bar.setAlwaysOnTop(true, "screen-saver"); rec.bar.setContentProtection(true);
+    rec.bar.loadFile(path.join(__dirname, "recbar.html"));
+    rec.bar.once("ready-to-show", () => rec && rec.bar && rec.bar.showInactive());
+    rec.bar.webContents.on("did-finish-load", () => { if (rec && rec.ready && !rec.started) barSend("ready", { kind: rec.kind }); });
+    rec.win = new BrowserWindow({ width: 400, height: 300, show: false, webPreferences: { preload: path.join(__dirname, "preload-rec.js"), contextIsolation: true, sandbox: true, backgroundThrottling: false } });
+    rec.init = { sourceId: r.sourceId, kind, quality: S.recQuality || "balanced", fps: kind === "gif" ? Math.min(30, S.gifFps) : S.recFps, audio: kind !== "gif" && !!S.recAudio, cursor: !!S.cursor,
+      crop: full ? null : { x: r.rect.x, y: r.rect.y, w: r.rect.width, h: r.rect.height }, screen: { w: d.bounds.width, h: d.bounds.height }, scale: d.scaleFactor };
+    rec.win.loadFile(path.join(__dirname, "recorder.html"));
+    alog(`recording ${kind} set up ${r.rect.width}x${r.rect.height}${full ? " (full screen)" : ""}, waiting for play`);
+  } catch (e) { alog("recording didn't start: " + (e.stack || e), true); notify(APP, "The recording couldn't start: " + e.message); cleanupRec(true); }
+  finally { busy = false; }
+}
+function barSend(cmd, data) { try { if (rec && rec.bar && !rec.bar.isDestroyed()) rec.bar.webContents.send("rec-cmd", cmd, data); } catch {} }
+// The zone is set and the recorder is ready, but nothing is recorded until you press ▶ on the bar (or the record hotkey)
+function startRecording() {
+  if (!rec || !rec.ready || rec.started || rec.going) return;
+  rec.going = true;
+  try { rec.win.webContents.send("rec-cmd", "go"); } catch {}
+}
+function cleanupRec(discard) {
+  const r = rec; rec = null;
+  if (!r) return;
+  for (const w of [r.win, r.bar, r.border]) { try { if (w && !w.isDestroyed()) w.destroy(); } catch {} }
+  try { if (r.out) r.out.destroy(); } catch {}
+  if (discard) { try { fs.unlinkSync(r.tmp); } catch {} }
+}
+function stopRecording(discard) {
+  if (!rec) return;
+  if (discard || !rec.started) { alog("recording discarded"); return cleanupRec(true); }
+  if (rec.stopping) return;
+  rec.stopping = true;
+  try { rec.win.webContents.send("rec-cmd", "stop"); } catch {}
+  setTimeout(() => { if (rec && rec.stopping) finishRecording(); }, 8000);       // the recorder didn't answer: keep what we have
+}
+function finishRecording(mime) {
+  const r = rec; if (!r) return;
+  rec = null;
+  for (const w of [r.win, r.bar, r.border]) { try { if (w && !w.isDestroyed()) w.destroy(); } catch {} }
+  r.out.end(() => {
+    try {
+      let file = r.file;
+      if (mime && /webm/.test(mime)) file = file.replace(/\.mp4$/, ".webm");
+      fs.renameSync(r.tmp, file);
+      if (r.bytes < 2000) { try { fs.unlinkSync(file); } catch {} notify(APP, "Nothing was recorded."); return; }
+      const secs = Math.round((Date.now() - r.started) / 1000);
+      const it = addHistory(file, "video", { secs, w: r.rect.width, h: r.rect.height, gifSource: r.kind === "gif" });
+      alog(`recording ${r.kind} finished: ${secs} s, ${(r.bytes / 1048576).toFixed(1)} MB, ${path.extname(file)}`);
+      tellPage("captured", { item: pubItem(it), edit: false, gif: r.kind === "gif" ? { fps: S.gifFps, width: S.gifWidth } : null });
+      if (r.kind !== "gif" && S.afterRec.notify) notify("Recording saved", path.basename(file) + " · click to show it.", () => shell.showItemInFolder(file));
+    } catch (e) { alog("finishing the recording failed: " + (e.stack || e), true); notify(APP, "The recording couldn't be saved: " + e.message); }
+  });
+}
+ipcMain.handle("rec-init", (e) => (rec && rec.win && e.sender === rec.win.webContents ? rec.init : null));
+ipcMain.on("rec-chunk", (e, buf) => { if (rec && rec.win && e.sender === rec.win.webContents && buf) { const b = Buffer.from(buf); rec.bytes += b.length; rec.out.write(b); } });
+ipcMain.on("rec-state", (e, state, info) => {
+  if (!rec || !rec.win || e.sender !== rec.win.webContents) return;
+  if (state === "ready") { rec.ready = true; barSend("ready", { kind: rec.kind }); }
+  else if (state === "started") { rec.started = Date.now(); alog(`recording ${rec.kind} started`); barSend("started", { kind: rec.kind }); }
+  else if (state === "stopped") finishRecording(info && info.mime);
+  else if (state === "error") { alog("recorder error: " + (info && info.message), true); notify(APP, "The recording stopped: " + ((info && info.message) || "unknown problem")); if (rec.started && rec.bytes > 2000) finishRecording(info && info.mime); else cleanupRec(true); }
+});
+ipcMain.on("rec-bar", (e, cmd) => { if (!rec || !rec.bar || e.sender !== rec.bar.webContents) return; if (cmd === "go") startRecording(); else if (cmd === "stop") stopRecording(false); else if (cmd === "discard") stopRecording(true); else if (cmd === "pause" || cmd === "resume") { try { rec.win.webContents.send("rec-cmd", cmd); } catch {} } });
+
+/* ------------------------------------------------------------------ colour picker, OCR, pin */
+async function pickColor() {
+  if (busy || picking || rec) return;
+  const r = await pick("color");
+  if (r && r.color) { clipboard.writeText(r.color); notify("Colour copied", r.color); tellPage("color", { color: r.color }); }
+}
+async function ocr() {
+  if (busy || picking || rec) return;
+  busy = true;
+  try {
+    const r = await pick("region"); if (!r) return;
+    const img = cropTo(r.image, r.display, r.rect); if (!img) return;
+    const tmp = path.join(os.tmpdir(), "agoldencapture-ocr.png");
+    fs.writeFileSync(tmp, img.toPNG());
+    const res = await ask("ocr " + tmp, 20000);
+    try { fs.unlinkSync(tmp); } catch {}
+    if (!res || res.error) { notify("Text from screen", res && res.error ? res.error : "Windows' text recognition didn't answer."); alog("ocr failed: " + (res && res.error)); return; }
+    const text = String(res.text || "").trim();
+    if (!text) { notify("Text from screen", "No text found there."); return; }
+    clipboard.writeText(text);
+    notify("Text copied", text.length > 120 ? text.slice(0, 120) + "…" : text);
+    tellPage("ocr", { text });
+  } finally { busy = false; }
+}
+/** Reads a QR code inside the area you drag: the text is copied; a web address can be opened from the notification. */
+async function readQr() {
+  if (busy || picking || rec) return;
+  busy = true;
+  try {
+    const r = await pick("region"); if (!r) return;
+    const img = cropTo(r.image, r.display, r.rect); if (!img) return;
+    const s = img.getSize(), bgra = img.toBitmap(), rgba = new Uint8ClampedArray(bgra.length);
+    for (let i = 0; i < bgra.length; i += 4) { rgba[i] = bgra[i + 2]; rgba[i + 1] = bgra[i + 1]; rgba[i + 2] = bgra[i]; rgba[i + 3] = 255; }
+    let found = null; try { found = require("jsqr")(rgba, s.width, s.height, { inversionAttempts: "attemptBoth" }); } catch (e) { alog("qr: " + e.message, true); }
+    const text = found && String(found.data || "").trim();
+    if (!text) { notify("QR code", "No QR code found in that area."); return; }
+    clipboard.writeText(text);
+    const web = /^https?:\/\/\S+$/i.test(text);
+    notify(web ? "Link copied (click to open)" : "QR text copied", text.length > 140 ? text.slice(0, 140) + "…" : text, web ? () => shell.openExternal(text) : null);
+    tellPage("qr", { text }); alog("qr read (" + text.length + " characters)");
+  } finally { busy = false; }
+}
+/** Scrolling capture: drag the part of the window that scrolls; the app turns the mouse wheel there and joins the pictures. */
+let scrolling = null;
+async function scrollShot() {
+  if (scrolling) { scrolling.stop = true; return; }
+  if (busy || picking || rec) return;
+  busy = true;
+  const { Stitcher } = require("./stitch");
+  try {
+    const r = await pick("region"); if (!r) return;
+    const d = r.display, rect = r.rect;
+    if (rect.width < 80 || rect.height < 120) { notify("Scrolling capture", "Drag a bigger area: the part of the window that scrolls."); return; }
+    scrolling = { stop: false };
+    try { globalShortcut.register("Escape", () => { if (scrolling) scrolling.stop = true; }); } catch {}
+    const mid = screen.dipToScreenPoint({ x: Math.round(d.bounds.x + rect.x + rect.width / 2), y: Math.round(d.bounds.y + rect.y + rect.height / 2) });
+    await wait(350);                                   // the overlay is gone before the first picture
+    let st = null, last = "", lost = 0, frames = 0;
+    for (let i = 0; i < 80 && !scrolling.stop; i++) {
+      const img = cropTo((await grabDisplay(d)).image, d, rect); if (!img) break;
+      const s = img.getSize(); if (!st) st = new Stitcher(s.width, s.height, 30000);
+      if (s.width !== st.w || s.height !== st.h) break;
+      last = st.add(img.toBitmap()); frames++;
+      if (last === "same" || last === "full") break;                  // the bottom of the page, or tall enough
+      if (last === "lost") { if (++lost >= 2) break; } else lost = 0;
+      const w = await ask("wheel " + Math.round(mid.x) + " " + Math.round(mid.y) + " -3", 2000);
+      if (!w || w.error) { alog("scroll: the wheel helper didn't answer", true); break; }
+      await wait(S.scrollWait > 0 ? S.scrollWait : 420);              // smooth scrolling has to settle first
+    }
+    const out = st && st.result();
+    if (!out) { notify("Scrolling capture", "Nothing was captured."); return; }
+    alog("scrolling capture: " + frames + " pictures, " + out.width + "x" + out.height + ", ended " + (scrolling.stop ? "stopped" : last));
+    if (frames > 1 && out.height === st.h) notify("Scrolling capture", "The page didn't move. Drag the area over the part that scrolls and try again.");
+    await afterShot(nativeImage.createFromBitmap(out.buffer, { width: out.width, height: out.height }), "scroll");
+  } catch (e) { alog("scrolling capture failed: " + (e.stack || e), true); notify(APP, "That capture failed: " + e.message); }
+  finally { try { globalShortcut.unregister("Escape"); } catch {} scrolling = null; busy = false; }
+}
+const pins = new Set();
+function pin(image) {
+  const s = image.getSize(), d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const k = Math.min(1, (d.workArea.width * 0.7) / (s.width / d.scaleFactor), (d.workArea.height * 0.7) / (s.height / d.scaleFactor));
+  const w = Math.max(60, Math.round((s.width / d.scaleFactor) * k)), h = Math.max(40, Math.round((s.height / d.scaleFactor) * k));
+  const p = new BrowserWindow({ x: Math.round(d.workArea.x + (d.workArea.width - w) / 2), y: Math.round(d.workArea.y + (d.workArea.height - h) / 2), width: w, height: h, frame: false, resizable: true, skipTaskbar: true,
+    alwaysOnTop: true, hasShadow: true, minWidth: 40, minHeight: 30, backgroundColor: "#14161a", webPreferences: { preload: path.join(__dirname, "preload-pin.js"), contextIsolation: true, sandbox: true } });
+  p.setAlwaysOnTop(true, "floating"); p.setAspectRatio(s.width / s.height);
+  p.capImage = image;
+  p.loadFile(path.join(__dirname, "pin.html"));
+  pins.add(p); p.on("closed", () => pins.delete(p));
+}
+ipcMain.handle("pin-init", (e) => { const p = BrowserWindow.fromWebContents(e.sender); return p && p.capImage ? p.capImage.toDataURL() : null; });
+ipcMain.on("pin-cmd", (e, cmd) => {
+  const p = BrowserWindow.fromWebContents(e.sender); if (!p || !pins.has(p)) return;
+  if (cmd === "close") p.close(); else if (cmd === "copy") clipboard.writeImage(p.capImage);
+  else if (cmd === "zoom+" || cmd === "zoom-") { const b = p.getBounds(), k = cmd === "zoom+" ? 1.1 : 1 / 1.1; p.setBounds({ x: b.x, y: b.y, width: Math.max(40, Math.round(b.width * k)), height: Math.max(30, Math.round(b.height * k)) }); }
+});
+
+/* ------------------------------------------------------------------ hotkeys */
+// pause / resume a running recording: the bar does it, so its timer and ❚❚ / ▶ button stay right
+function togglePause() { if (rec && rec.started && !rec.stopping) barSend("togglePause"); }
+// on Linux, capturing the active window, text from the screen and the scrolling capture aren't there (they use Windows itself)
+const WIN_ONLY = process.platform === "win32" ? [] : ["window", "ocr", "scroll"];
+const ACTIONS = { pause: togglePause, fixed: () => shoot("fixed"), region: () => shoot("region"), window: () => shoot("window"), full: () => shoot("full"), record: () => record("mp4"), gif: () => record("gif"), color: pickColor, ocr, qr: readQr, scroll: scrollShot };
+let hotkeyFail = {};
+// Windows 11 can keep the Print screen key for its own Snipping Tool even while it lets this app register the same key:
+// then Windows' tool opens and ours never hears the press. The registry value says whether that is switched on (missing = on, on recent Windows 11).
+let snipOn = false;
+function readSnip() {
+  return new Promise((res) => {
+    let out = ""; try {
+      const p = spawn("reg.exe", ["query", "HKCU\\Control Panel\\Keyboard", "/v", "PrintScreenKeyForSnippingEnabled"], { windowsHide: true });
+      p.stdout.on("data", (d) => { out += d; }); p.on("error", () => res(false));
+      p.on("exit", () => { const m = /PrintScreenKeyForSnippingEnabled\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(out); res(m ? parseInt(m[1], 16) !== 0 : true); });
+    } catch { res(false); }
+  });
+}
+const usesPrt = () => Object.values(S.hotkeys).some((a) => /PrintScreen/i.test(a || ""));
+async function checkSnip(tell) {
+  if (process.platform !== "win32") return;
+  const was = snipOn; snipOn = usesPrt() && await readSnip();
+  if (snipOn && tell && !was) { alog("Windows keeps Print screen for its Snipping Tool (setting is on)"); notify("Print screen opens Windows' own tool", "Click here to hand the key to aGoldenCapture.", () => { calls.freePrintScreen().then(() => notify(APP, "Done. If Print screen still opens Windows' tool, sign out of Windows and back in.")); }); }
+  if (snipOn !== was) tellPage("snip", { on: snipOn });
+}
+function hotkeys() {
+  globalShortcut.unregisterAll(); hotkeyFail = {};
+  for (const [k, acc] of Object.entries(S.hotkeys)) {
+    if (!acc || !ACTIONS[k] || WIN_ONLY.includes(k)) continue;
+    let ok = false;
+    try { ok = globalShortcut.register(acc, () => { ACTIONS[k](); }); } catch { ok = false; }
+    if (!ok) hotkeyFail[k] = true;
+  }
+  if (Object.keys(hotkeyFail).length) alog("hotkeys not available: " + Object.keys(hotkeyFail).map((k) => k + "=" + S.hotkeys[k]).join(", "));
+}
+
+/* ------------------------------------------------------------------ the window, the tray */
+/* Bringing the window forward never changes its size: Windows' "show" un-maximizes a maximized window, so it's
+   only used when the window is hidden, and a maximized window stays maximized. */
+function agShow(w) { const max = w.isMaximized(); if (!w.isVisible()) w.show(); if (w.isMinimized()) w.restore(); if (max && !w.isMaximized()) w.maximize(); w.focus(); }
+function showWindow() { if (!win || win.isDestroyed()) createWindow(false); else agShow(win); }
+function createWindow(hidden) {
+  win = new BrowserWindow({ width: 1180, height: 860, minWidth: 420, minHeight: 500, title: APP, autoHideMenuBar: true, backgroundColor: "#14161a", show: !hidden,
+    icon: path.join(__dirname, "icon.png"), webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
+  applyHideSelf();
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); return { action: "deny" }; });
+  win.webContents.on("will-navigate", (e, url) => { if (String(url).split("#")[0] === String(win.webContents.getURL()).split("#")[0]) return;      // the page reloading itself (a new language): allowed
+    e.preventDefault(); if (/^https?:\/\//.test(url)) shell.openExternal(url); });
+  win.loadFile(path.join(__dirname, "web", "index.html"));
+  require("./tray").attach(win, { noStart: true, ownClose: true, name: "aGoldenCapture", tray: () => tray, ui: {"row": "card", "spots": [["#tab-set", "append"]]} });   // the "Minimize to the system tray" switch
+  // closing the window keeps aGoldenCapture in the tray, so the hotkeys keep working
+  win.on("close", (e) => { if (!quitting && require("./tray").close()) { e.preventDefault(); win.hide(); } else if (!quitting && !require("./tray").okToQuit()) e.preventDefault(); else if (!quitting) { quitting = true; setImmediate(() => app.quit()); } });
+}
+function applyStartup() { try { app.setLoginItemSettings({ openAtLogin: !!S.startup, path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: ["--hidden"] }); } catch {} }
+function trayMenu() {
+  const hk = (k) => (S.hotkeys[k] && !hotkeyFail[k] ? S.hotkeys[k] : undefined);
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: "Capture a region", accelerator: hk("region"), click: () => shoot("region") },
+    { label: S.fixed ? "Capture the set region (" + S.fixed.width + " × " + S.fixed.height + ")" : "Capture the set region (not set yet)", accelerator: hk("fixed"), click: () => setTimeout(() => shoot("fixed"), 250) },
+    { label: S.fixed ? "Change the set region…" : "Set the region…", click: () => setTimeout(setFixed, 250) },
+    WIN_ONLY.includes("window") ? null : { label: "Capture the active window", accelerator: hk("window"), click: () => setTimeout(() => shoot("window"), 250) },
+    { label: "Capture the full screen", accelerator: hk("full"), click: () => setTimeout(() => shoot("full"), 250) },
+    { type: "separator" },
+    { label: rec ? (rec.started ? "Stop recording" : "Start the recording") : "Record the screen (MP4)", accelerator: hk("record"), click: () => record("mp4") },
+    { label: "Record a GIF", accelerator: hk("gif"), click: () => record("gif"), enabled: !rec },
+    { type: "separator" },
+    { label: "Pick a colour", accelerator: hk("color"), click: pickColor },
+    WIN_ONLY.includes("ocr") ? null : { label: "Text from the screen", accelerator: hk("ocr"), click: ocr },
+    { label: "Read a QR code", accelerator: hk("qr"), click: readQr },
+    WIN_ONLY.includes("scroll") ? null : { label: scrolling ? "Stop the scrolling capture" : "Scrolling capture", accelerator: hk("scroll"), click: () => setTimeout(scrollShot, 250) },
+    { type: "separator" },
+    { label: "Open aGoldenCapture", click: showWindow },
+    { label: "Open the captures folder", click: () => { fs.mkdirSync(folder(), { recursive: true }); shell.openPath(folder()); } },
+    { type: "separator" },
+    { label: "Quit", click: () => { if (!require("./tray").okToQuit()) return; quitting = true; app.quit(); } },
+  ].filter(Boolean)));
+}
+
+/* ------------------------------------------------------------------ what the page can ask for */
+function thumbOf(it) {
+  if (it.kind !== "image") return "";
+  try { const img = nativeImage.createFromPath(it.path); if (img.isEmpty()) return ""; const s = img.getSize(); const k = Math.min(1, 320 / s.width, 200 / s.height); return img.resize({ width: Math.max(1, Math.round(s.width * k)), height: Math.max(1, Math.round(s.height * k)), quality: "good" }).toJPEG(72).toString("base64"); } catch { return ""; }
+}
+const pubItem = (it) => ({ id: it.id, name: it.name, kind: it.kind, at: it.at, size: it.size, link: it.link || "", w: it.w || 0, h: it.h || 0, secs: it.secs || 0, gone: !fs.existsSync(it.path), gifSource: !!it.gifSource, temp: !!it.temp });
+const fromDataUrl = (u) => { const m = /^data:image\/(png|jpeg|webp);base64,(.+)$/s.exec(String(u || "")); return m ? nativeImage.createFromBuffer(Buffer.from(m[2], "base64")) : null; };
+const calls = {
+  setFixed: async () => { if (!S.hideSelf) { win && win.hide(); await wait(300); } const f = await setFixed(); if (!S.hideSelf) win && win.show(); return { settings: S, hotkeyFail, set: !!f }; },
+  clearFixed: async () => { S.fixed = null; saveSettings(); if (tray) trayMenu(); return { settings: S, hotkeyFail }; },
+  state: async () => ({ version: app.getVersion(), settings: S, folder: folder(), hotkeyFail, snip: snipOn, recording: !!rec, platform: process.platform === "win32" ? "windows" : "linux" }),
+  settings: async (a) => {
+    for (const k of ["cursor", "recAudio", "startup", "hideSelf", "editorWindow"]) if (k in a) S[k] = !!a[k];
+    if ("hideSelf" in a) applyHideSelf();
+    if ("recQuality" in a && ["small", "balanced", "high", "best"].includes(a.recQuality)) S.recQuality = a.recQuality;
+    for (const [k, lo, hi] of [["recFps", 5, 60], ["gifFps", 5, 50], ["gifWidth", 0, 1920], ["delay", 0, 10]]) if (k in a) S[k] = Math.max(lo, Math.min(hi, Math.round(Number(a[k])) || 0));
+    for (const g of ["afterShot", "afterRec"]) if (a[g] && typeof a[g] === "object") for (const k of Object.keys(DEFAULTS[g])) if (k in a[g]) S[g][k] = !!a[g][k];
+    if (a.sort && typeof a.sort === "object") {
+      if ("date" in a.sort && ["none", "year", "month", "day"].includes(a.sort.date)) S.sort.date = a.sort.date;
+      for (const k of ["app", "type"]) if (k in a.sort) S.sort[k] = !!a.sort[k];
+    }
+    if (a.hotkeys && typeof a.hotkeys === "object") for (const k of Object.keys(HOTKEYS)) if (k in a.hotkeys) S.hotkeys[k] = String(a.hotkeys[k] || "").slice(0, 60);
+    saveSettings(); hotkeys(); applyStartup(); if (tray) trayMenu();
+    return { settings: S, hotkeyFail };
+  },
+  // Windows 11 keeps the Print screen key for the Snipping Tool; this is the same switch as in Settings > Accessibility > Keyboard
+  freePrintScreen: async () => {
+    await new Promise((res) => { try { const p = spawn("reg.exe", ["add", "HKCU\\Control Panel\\Keyboard", "/v", "PrintScreenKeyForSnippingEnabled", "/t", "REG_DWORD", "/d", "0", "/f"], { windowsHide: true, stdio: "ignore" }); p.on("exit", res); p.on("error", res); } catch { res(); } });
+    await wait(400); hotkeys(); await checkSnip(false); if (tray) trayMenu();
+    alog("print screen key freed · still unavailable: " + (Object.keys(hotkeyFail).join(",") || "none") + " · Windows setting " + (snipOn ? "still on" : "off"));
+    return { hotkeyFail, snip: snipOn };
+  },
+  pickFolder: async () => {
+    const r = await dialog.showOpenDialog(win, { title: "Where should captures be saved?", defaultPath: folder(), properties: ["openDirectory", "createDirectory"] });
+    if (!r.canceled && r.filePaths[0]) { const sd = require("./savedir"), was = folder(), m = await sd.offerMove(was, r.filePaths[0], win); S.folder = r.filePaths[0]; saveSettings(); if (m.moved && sd.remap(H, "path", was, r.filePaths[0], m)) saveHistory(); }
+    return { folder: folder() };
+  },
+  // screenshots hide the window first so it isn't in the picture; recordings leave it where it is (you start them with ▶)
+  capture: async (a) => { const f = ACTIONS[a.mode]; if (!f || WIN_ONLY.includes(a.mode)) return {}; if (win && !win.isDestroyed() && a.mode !== "record" && a.mode !== "gif" && !S.hideSelf) { win.hide(); await wait(280); } f(); return {}; },
+  stopRecording: async () => { stopRecording(false); return {}; },
+  history: async (a) => { const off = Math.max(0, a.offset | 0); const key = { date: (it) => it.at, size: (it) => it.size || 0, name: (it) => String(it.name || "").toLowerCase() }[a.sort] || ((it) => it.at); const list = H.filter((it) => !a.kind || it.kind === a.kind).sort((x, y) => { const p = key(x), q = key(y); return (p < q ? -1 : p > q ? 1 : y.at - x.at) * (a.dir === "asc" ? 1 : -1); }); return { items: list.slice(off, off + 40).map((it) => Object.assign(pubItem(it), { thumb: thumbOf(it) })), total: list.length }; },
+  item: async (a) => { const it = byId(a.id); return it ? { item: pubItem(it) } : {}; },
+  read: async (a) => { const it = byId(a.id); if (!it || it.kind !== "image") return {}; const img = nativeImage.createFromPath(it.path); return img.isEmpty() ? {} : { dataUrl: img.toDataURL(), item: pubItem(it) }; },
+  saveEdited: async (a) => {            // from the editor: over the same capture, or as a new one
+    const img = fromDataUrl(a.dataUrl); if (!img || img.isEmpty()) throw new Error("Nothing to save.");
+    let it = a.id && !a.asNew ? byId(a.id) : null;
+    const s = img.getSize();
+    if (it && it.kind === "image") { fs.writeFileSync(it.path, img.toPNG()); it.size = fs.statSync(it.path).size; it.w = s.width; it.h = s.height; it.link = ""; it.temp = false; saveHistory(); }
+    else { const file = newFile("Capture", "png"); fs.writeFileSync(file, img.toPNG()); it = addHistory(file, "image", { w: s.width, h: s.height }); }
+    return { item: Object.assign(pubItem(it), { thumb: thumbOf(it) }) };
+  },
+  saveEditedAs: async (a) => {          // from the editor: "Save as…", anywhere on the computer, PNG or JPG
+    const img = fromDataUrl(a.dataUrl); if (!img || img.isEmpty()) throw new Error("Nothing to save.");
+    const base = String(a.name || "capture").replace(/\.[a-z0-9]+$/i, "").replace(/[\\/:*?"<>|]/g, "_") || "capture";
+    let dir = S.saveAsDir || folder(); try { if (!fs.statSync(dir).isDirectory()) dir = folder(); } catch { dir = folder(); }
+    fs.mkdirSync(dir, { recursive: true });
+    const r = await dialog.showSaveDialog(win, { title: "Save the picture as", defaultPath: path.join(dir, base + ".png"),
+      filters: [{ name: "PNG picture", extensions: ["png"] }, { name: "JPG picture", extensions: ["jpg", "jpeg"] }] });
+    if (r.canceled || !r.filePath) return { cancelled: true };
+    let file = r.filePath; if (!/\.(png|jpe?g)$/i.test(file)) file += ".png";
+    fs.writeFileSync(file, /\.jpe?g$/i.test(file) ? img.toJPEG(92) : img.toPNG());
+    S.saveAsDir = path.dirname(file); saveSettings();
+    // a copy stays in History too, so what was saved somewhere else can still be found, shared or edited again from the app
+    let it = null;
+    try {
+      const s = img.getSize(), low = path.resolve(file).toLowerCase(), inside = low.startsWith(path.resolve(folder()).toLowerCase() + path.sep);
+      if (inside) { it = H.find((x) => path.resolve(x.path).toLowerCase() === low); if (it) { it.size = fs.statSync(file).size; it.w = s.width; it.h = s.height; it.link = ""; it.temp = false; saveHistory(); } else it = addHistory(file, "image", { w: s.width, h: s.height }); }      // saved inside the captures folder: that file is the history entry
+      else { const copy = newFile("Capture", "png"); fs.writeFileSync(copy, img.toPNG()); it = addHistory(copy, "image", { w: s.width, h: s.height }); }
+      tellPage("refresh", {});
+    } catch (e) { alog("save as: the copy for History failed: " + e.message); }
+    return { file, item: it ? pubItem(it) : null };
+  },
+  importImage: async (a) => { const img = fromDataUrl(a.dataUrl); if (!img || img.isEmpty()) throw new Error("That isn't a picture."); const s = img.getSize(); const file = newFile("Capture", "png"); fs.writeFileSync(file, img.toPNG()); const it = addHistory(file, "image", { w: s.width, h: s.height }); return { item: pubItem(it) }; },
+  fromClipboard: async () => { const img = await clipboard.readImage(); if (img.isEmpty()) return {}; const s = img.getSize(); const file = newFile("Capture", "png"); fs.writeFileSync(file, img.toPNG()); const it = addHistory(file, "image", { w: s.width, h: s.height }); return { item: pubItem(it) }; },
+  copyImage: async (a) => { const it = a.id ? byId(a.id) : null; const img = a.dataUrl ? fromDataUrl(a.dataUrl) : it ? nativeImage.createFromPath(it.path) : null; if (img && !img.isEmpty()) await clipboard.writeImage(img); return {}; },
+  copyText: async (a) => { await clipboard.writeText(String(a.text || "")); return {}; },
+  setLink: async (a) => { const it = byId(a.id); if (it) { it.link = String(a.link || ""); saveHistory(); } return {}; },
+  addFile: async (a) => {               // a file the page hands over
+    if (typeof a.name !== "string" || !/\.(gif|png|mp4|webm)$/i.test(a.name)) throw new Error("Bad file");
+    const ext = a.name.split(".").pop().toLowerCase(), file = newFile(ext === "gif" ? "GIF" : "Capture", ext);
+    fs.writeFileSync(file, Buffer.from(a.data));
+    const it = addHistory(file, ext === "gif" ? "gif" : ext === "png" ? "image" : "video", { link: String(a.link || "") });
+    if (a.removeId) { const old = byId(a.removeId); if (old && old.gifSource) { try { fs.unlinkSync(old.path); } catch {} H = H.filter((x) => x !== old); saveHistory(); } }
+    return { item: pubItem(it) };
+  },
+  keep: async (a) => { const it = byId(a.id); if (it) { it.temp = false; saveHistory(); } return { item: it ? pubItem(it) : null }; },      // Save: a screenshot that wasn't going to be kept is kept
+  open: async (a) => { const it = byId(a.id); if (it) shell.openPath(it.path); return {}; },
+  showInFolder: async (a) => { const it = byId(a.id); if (it && fs.existsSync(it.path)) shell.showItemInFolder(it.path); return {}; },
+  show: async (a) => { const it = byId(a.id); if (it) shell.showItemInFolder(it.path); return {}; },
+  openFolder: async () => { fs.mkdirSync(folder(), { recursive: true }); shell.openPath(folder()); return {}; },
+  remove: async (a) => { const it = byId(a.id); if (it) { if (a.file) { try { await shell.trashItem(it.path); } catch { try { fs.unlinkSync(it.path); } catch {} } } H = H.filter((x) => x !== it); saveHistory(); } return {}; },
+  pin: async (a) => { const it = a.id ? byId(a.id) : null; const img = a.dataUrl ? fromDataUrl(a.dataUrl) : it ? nativeImage.createFromPath(it.path) : null; if (img && !img.isEmpty()) pin(img); return {}; },
+  notify: async (a) => { notify(String(a.title || APP), String(a.body || ""), a.id ? () => { const it = byId(a.id); if (it && it.link) shell.openExternal(it.link); else showWindow(); } : showWindow); return {}; },
+  showWindow: async () => { showWindow(); return {}; },
+  item: async (a) => { const it = byId(a.id); return { item: it ? pubItem(it) : null }; },
+  notifyRefresh: async () => { tellPage("refresh", {}); return {}; },
+  editWindow: async (a) => { if (!byId(a.id)) throw new Error("That picture is gone."); editorWindow(a.id, a.draft && /^d[a-z0-9]{4,30}$/.test(a.draft) ? a.draft : null); return {}; },
+  log: async (a) => { alog("[page] " + String(a.line || "").slice(0, 2000), !!a.urgent); return {}; },
+};
+ipcMain.handle("cap", async (_e, name, args) => {
+  if (!calls[name]) throw new Error("Unknown call " + name);
+  const r = await calls[name](args || {});
+  return r === undefined ? {} : JSON.parse(JSON.stringify(r));
+});
+// GIFs from recordings and the video / GIF editor, on this computer
+require("./media-engine").setup({
+  pathOf: (id) => { const it = byId(id); return it ? it.path : ""; },
+  add: (src, name, removeId) => {
+    const ext = String(name).split(".").pop().toLowerCase(), file = newFile(ext === "gif" ? "GIF" : "Capture", ext);
+    fs.copyFileSync(src, file);
+    const it = addHistory(file, ext === "gif" ? "gif" : "video", {});
+    if (removeId) { const old = byId(removeId); if (old && old.gifSource) { try { fs.unlinkSync(old.path); } catch {} H = H.filter((x) => x !== old); saveHistory(); } }
+    tellPage("refresh", {});
+    return pubItem(it);
+  },
+});
+ipcMain.handle("app-version", () => app.getVersion());
+
+/* ---- updates from the GitHub release */
+const parts = (v) => String(v).replace(/^v/, "").split(".").map((x) => parseInt(x, 10) || 0);
+function newer(a, b) { const x = parts(a), y = parts(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; }
+const ghHeaders = (accept) => ({ Accept: accept, ...(token ? { Authorization: "Bearer " + token } : {}), "User-Agent": APP + "-Windows", "X-GitHub-Api-Version": "2022-11-28" });
+ipcMain.handle("update-check", async () => {
+  const current = app.getVersion();
+  
+  try {
+    const res = await fetch(RELEASES, { headers: ghHeaders("application/vnd.github+json") });
+    if (!res.ok) return { ok: false, error: "http-" + res.status, current };
+    const rel = await res.json();
+    const latest = String(rel.tag_name || "").replace(/^v/, "");
+    const asset = (rel.assets || []).find((a) => a.name === EXE_NAME);
+    exeAssetUrl = asset ? asset.url : null;
+    return { ok: true, current, latest, available: !!asset && newer(latest, current) };
+  } catch { return { ok: false, error: "network", current }; }
+});
+ipcMain.handle("update-install", async (e) => {
+  const target = process.env.PORTABLE_EXECUTABLE_FILE || process.env.APPIMAGE;
+  if (!target) return { ok: false, error: "not-portable" };
+  if (!exeAssetUrl) return { ok: false, error: "no-asset" };
+  try {
+    let res = await fetch(exeAssetUrl, { headers: ghHeaders("application/octet-stream"), redirect: "manual" });
+    if (res.status >= 300 && res.status < 400) res = await fetch(res.headers.get("location"));
+    if (!res.ok) return { ok: false, error: "http-" + res.status };
+    const total = Number(res.headers.get("content-length")) || 0;
+    const tmp = path.join(os.tmpdir(), APP + "-update.exe");
+    const out = fs.createWriteStream(tmp);
+    const reader = res.body.getReader();
+    let done = 0, last = -1;
+    for (;;) {
+      const { done: end, value } = await reader.read();
+      if (end) break;
+      out.write(Buffer.from(value)); done += value.length;
+      if (total) { const pct = Math.floor((done * 100) / total); if (pct !== last) { last = pct; e.sender.send("update-progress", pct); } }
+    }
+    await new Promise((r, j) => out.end((err) => (err ? j(err) : r())));
+    if (process.platform === "linux") {           // a new file next to the AppImage, renamed over it, then started
+      const next = target + ".new"; fs.copyFileSync(tmp, next); fs.chmodSync(next, 0o755); fs.renameSync(next, target); try { fs.unlinkSync(tmp); } catch {}
+      spawn(target, [], { detached: true, stdio: "ignore" }).unref(); setTimeout(() => app.quit(), 300); return { ok: true };
+    }
+    const script = path.join(os.tmpdir(), APP + "-update.cmd");
+    fs.writeFileSync(script, ["@echo off", "set tries=0", ":wait", "timeout /t 1 /nobreak >nul",
+      `copy /y "${tmp}" "${target}" >nul 2>&1 && goto run`, "set /a tries+=1", "if %tries% lss 60 goto wait", "exit /b 1",
+      ":run", `start "" "${target}"`, `del "${tmp}"`, 'del "%~f0"'].join("\r\n"));
+    spawn("cmd.exe", ["/c", script], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+    setTimeout(() => app.quit(), 300);
+    return { ok: true };
+  } catch { return { ok: false, error: "network" }; }
+});
+
+
+app.whenReady().then(() => {
+  loadData(); dropTemp();
+  // cap://local/<id>: the page reads a capture's file from here (big recordings in parts, without loading it all at once)
+  protocol.handle("cap", (req) => {
+    try {
+      const u = new URL(req.url), it = byId(u.pathname.replace(/^\/+/, ""));
+      if (u.hostname !== "local" || !it || !fs.existsSync(it.path)) return new Response("", { status: 404 });
+      const type = { png: "image/png", jpg: "image/jpeg", gif: "image/gif", webp: "image/webp", mp4: "video/mp4", webm: "video/webm" }[path.extname(it.path).slice(1).toLowerCase()] || "application/octet-stream";
+      // a part of the file when the player asks for one (moving through a video), the whole file otherwise
+      const size = fs.statSync(it.path).size, rg = /bytes=(\d*)-(\d*)/.exec(req.headers.get("range") || "");
+      const head = { "Content-Type": type, "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store", "Accept-Ranges": "bytes" };
+      if (rg && size) {
+        let a = rg[1] === "" ? Math.max(0, size - Number(rg[2] || 0)) : Number(rg[1]), b = rg[1] !== "" && rg[2] !== "" ? Math.min(Number(rg[2]), size - 1) : size - 1;
+        if (a >= size || a > b) return new Response("", { status: 416, headers: { "Content-Range": "bytes */" + size } });
+        const st = require("stream").Readable.toWeb(fs.createReadStream(it.path, { start: a, end: b }));
+        return new Response(st, { status: 206, headers: Object.assign(head, { "Content-Range": "bytes " + a + "-" + b + "/" + size, "Content-Length": String(b - a + 1) }) });
+      }
+      return net.fetch(require("url").pathToFileURL(it.path).toString()).then((r) => new Response(r.body, { status: 200, headers: Object.assign(head, { "Content-Length": String(size) }) }));
+    } catch { return new Response("", { status: 404 }); }
+  });
+  // the recorder window may capture the screen and the PC's sound; nothing else may
+  // (Electron 45 and later name a screen recording "display-capture"; before, it was "media")
+  session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(!!(rec && rec.win && wc === rec.win.webContents && (permission === "media" || permission === "display-capture"))));
+  createWindow(startHidden);
+  try {
+    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "icon.png")).resize({ width: 16, height: 16 }));
+    tray.setToolTip(APP);
+    tray.on("click", showWindow);
+  } catch (e) { alog("tray failed: " + e.message); }
+  hotkeys(); if (tray) trayMenu();
+  helperStart();
+  alog("started" + (startHidden ? " (hidden)" : "") + " · hotkeys unavailable: " + (Object.keys(hotkeyFail).join(",") || "none"));
+  setTimeout(() => checkSnip(true), 2500);
+});
+app.on("window-all-closed", () => {});
+app.on("before-quit", () => { quitting = true; try { AH.stop(); } catch {} try { dropTemp(); } catch {} flushLog(); });
+app.on("will-quit", () => globalShortcut.unregisterAll());

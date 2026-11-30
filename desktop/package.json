@@ -1,0 +1,95 @@
+{
+  "name": "agoldencapture",
+  "productName": "aGoldenCapture",
+  "version": "1.0.0",
+  "description": "aGoldenCapture: screenshots, screen recordings, GIFs and an editor, all on your computer",
+  "author": "SirGoldenTaco",
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable --x64 --publish never",
+    "dist:linux": "electron-builder --linux AppImage --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.4.1",
+    "electron-builder": "26.18.1"
+  },
+  "build": {
+    "afterPack": "./ag-afterpack.js",
+    "appId": "ca.sirgoldentaco.agoldencapture.public",
+    "productName": "aGoldenCapture",
+    "files": [
+      "single.js",
+      "main.js",
+      "preload.js",
+      "tray.js",
+      "aghelper.js",
+      "danger.js",
+      "i18n-main.js",
+      "savedir.js",
+      "clip.js",
+      "stitch.js",
+      "media-core.js",
+      "media-engine.js",
+      "run-util.js",
+      "toolfind.js",
+      "preload-overlay.js",
+      "preload-rec.js",
+      "preload-pin.js",
+      "overlay.html",
+      "recorder.html",
+      "recbar.html",
+      "pin.html",
+      "icon.png",
+      "update-config.json",
+      "web/**/*"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icon.ico"
+    },
+    "portable": {
+      "artifactName": "aGoldenCapture.exe",
+      "unpackDirName": "aGoldenCapture"
+    },
+    "extraResources": [
+      {
+        "from": "native",
+        "to": "native",
+        "filter": [
+          "aghelper.exe"
+        ]
+      }
+    ],
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icon.png",
+      "category": "Graphics",
+      "artifactName": "aGoldenCapture.AppImage",
+      "syncDesktopName": true
+    },
+    "publish": null
+  },
+  "dependencies": {
+    "jsqr": "1.4.0"
+  },
+  "desktopName": "aGoldenCapture.desktop"
+}
