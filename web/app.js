@@ -896,14 +896,22 @@ function accel(e) {
 function drawSettings() {
   if (!DESK || !ST) return;
   const s = ST.settings;
-  document.querySelectorAll("#setDesk input[type=checkbox]").forEach((c) => { c.checked = !!(c.dataset.g ? s[c.dataset.g][c.dataset.k] : s[c.dataset.k]); });
+  document.querySelectorAll("#setDesk input[type=checkbox][data-k]").forEach((c) => { c.checked = !!(c.dataset.g ? s[c.dataset.g][c.dataset.k] : s[c.dataset.k]); });
   $("sDelay").value = String(s.delay); $("sFps").value = String(s.recFps); $("sGifFps").value = String(s.gifFps); $("sGifW").value = String(s.gifWidth);
-  $("sFolder").textContent = ST.folder;
+  $("sFolder").textContent = ST.folder + (ST.folderCustom ? "" : " (default)"); $("sDefault").hidden = !ST.folderCustom;
   qualBlock($("qualDesk"), s, false, async (p) => { await setOne(p); drawSettings(); });
   sortBlock($("sortDesk"), Object.assign({ date: "month", app: false, type: false }, s.sort), false, async (p) => { await setOne({ sort: p }); drawSettings(); });
   const fx = s.fixed;
   $("fixedInfo").textContent = fx ? fx.width + " × " + fx.height + " pixels, " + fx.x + " from the left and " + fx.y + " from the top of its screen." : "Not set yet. The first press of its hotkey also asks for it.";
   $("fixedSet").textContent = fx ? "Change the region…" : "Set the region…"; $("fixedClear").hidden = !fx;
+  // Take over the Print screen key (Windows only)
+  if (ST.platform === "windows") {
+    $("prtBox").hidden = false; $("sPrt").checked = !!s.prtTake; $("prtRow").hidden = !s.prtTake;
+    const sel = $("sPrtAct"); if (!sel.options.length) for (const k of PRT_ACTS) { const o = el("option", null, KEYNAMES[k].replace(/ \(.*\)$/, "")); o.value = k; sel.appendChild(o); }
+    sel.value = s.prtAction || "region";
+    const n = $("prtNote"); n.hidden = !(s.prtTake && (ST.snip || ST.hotkeyFail.prt));
+    n.textContent = ST.hotkeyFail.prt ? "Another program holds the Print screen key (ShareX, Lightshot…). Close it, then turn this off and on again." : "Windows still opens its own tool: sign out of Windows and back in once (or restart).";
+  }
   const box = $("keys"); box.textContent = "";
   for (const k of Object.keys(KEYNAMES).filter((x) => !WIN_ONLY().includes(x))) {
     box.appendChild(el("span", null, KEYNAMES[k]));
@@ -914,8 +922,9 @@ function drawSettings() {
     i.onkeyup = (e) => { if (e.key === "PrintScreen") take(e); };      // Windows only tells a page about PrintScreen when the key comes back up
     i.onfocus = () => { i.placeholder = "press the keys…"; }; i.onblur = () => { i.placeholder = "none"; };
     box.appendChild(i);
+    if (s.prtTake && ST.platform === "windows" && /^printscreen$/i.test(s.hotkeys[k] || "")) i.title = "Waits while “Take over the Print screen key” is on (Print screen does what you picked there)";
     const x = el("button", "ghost small", "Clear"); x.type = "button"; x.onclick = async () => { const r = await cap("settings", { hotkeys: { [k]: "" } }); ST.settings = r.settings; ST.hotkeyFail = r.hotkeyFail; drawSettings(); drawActions(); }; box.appendChild(x);
-    if (!ST.hotkeyFail[k] && ST.snip && !box.querySelector(".snipNote") && /PrintScreen/.test(s.hotkeys[k] || "")) {
+    if (!s.prtTake && !ST.hotkeyFail[k] && ST.snip && !box.querySelector(".snipNote") && /PrintScreen/.test(s.hotkeys[k] || "")) {
       // registered fine, yet Windows opens its own Snipping Tool on Print screen
       const d = el("div", "bad snipNote", "Windows is set to open its own Snipping Tool with the Print screen key, so that tool appears instead of aGoldenCapture. ");
       const b = el("button", "ghost small", "Give the key to aGoldenCapture"); b.type = "button"; b.style.marginLeft = "6px";
@@ -937,11 +946,19 @@ if (DESK) {
   $("fixedSet").onclick = async () => { try { const r = await cap("setFixed"); ST.settings = r.settings; drawSettings(); toast(r.set ? "Region set." : "Nothing was changed."); } catch (e) { toast(plain(e), true); } };
   $("fixedClear").onclick = async () => { try { const r = await cap("clearFixed"); ST.settings = r.settings; drawSettings(); } catch (e) { toast(plain(e), true); } };
 }
+const PRT_ACTS = ["region", "full", "window", "fixed", "record", "gif", "ocr", "scroll"];
+if (DESK) {
+  $("sPrt").onchange = async () => { const c = $("sPrt"); c.disabled = true; await setOne({ prtTake: c.checked }); c.disabled = false; try { ST = Object.assign(ST, await cap("state")); } catch (e) {} drawSettings(); drawActions();
+    toast(c.checked ? "Print screen is aGoldenCapture's now." : "Print screen is back to Windows' setting."); };
+  $("prtOpen").onclick = async () => { try { const r = await cap("openSnipSetting"); if (!r.ok) toast("Windows didn't open its Settings page" + (r.error ? ": " + r.error : "."), true); } catch (e) { toast(plain(e), true); } };
+  $("sPrtAct").onchange = async () => { await setOne({ prtAction: $("sPrtAct").value }); drawSettings(); };
+}
 async function setOne(patch) { try { const r = await cap("settings", patch); ST.settings = r.settings; ST.hotkeyFail = r.hotkeyFail; } catch (e) { toast(plain(e), true); } }
-document.querySelectorAll("#setDesk input[type=checkbox]").forEach((c) => (c.onchange = () => setOne(c.dataset.g ? { [c.dataset.g]: { [c.dataset.k]: c.checked } } : { [c.dataset.k]: c.checked })));
+document.querySelectorAll("#setDesk input[type=checkbox][data-k]").forEach((c) => (c.onchange = () => setOne(c.dataset.g ? { [c.dataset.g]: { [c.dataset.k]: c.checked } } : { [c.dataset.k]: c.checked })));
 $("sDelay").onchange = () => setOne({ delay: +$("sDelay").value }); $("sFps").onchange = () => setOne({ recFps: +$("sFps").value });
 $("sGifFps").onchange = () => setOne({ gifFps: +$("sGifFps").value }); $("sGifW").onchange = () => setOne({ gifWidth: +$("sGifW").value });
-$("sPick").onclick = async () => { const r = await cap("pickFolder"); ST.folder = r.folder; drawSettings(); };
+$("sPick").onclick = async () => { const r = await cap("pickFolder"); ST.folder = r.folder; ST.folderCustom = !!r.custom; drawSettings(); };
+$("sDefault").onclick = async () => { const r = await cap("defaultFolder"); ST.folder = r.folder; ST.folderCustom = false; drawSettings(); };
 $("sOpen").onclick = () => cap("openFolder");
 
 /* ------------------------------------------------------------------ the Capture tab */

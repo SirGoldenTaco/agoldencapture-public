@@ -1,6 +1,6 @@
 // aGolden helper: the few Windows things an Electron app can't do by itself, in one small program built from this file
 // by the app's own GitHub build (csc.exe that comes with Windows; no prebuilt .exe is kept in the repository).
-// It has no window at all (a "winexe"), starts no other program and runs no script. The app starts it and asks it
+// It has no window at all (a "winexe"), runs no script, and starts a program only when asked to (runas: after Windows' own prompt). The app starts it and asks it
 // one-line questions on its standard input; each answer is one line on its standard output. When the app closes its
 // side, the helper ends. Nothing is sent anywhere: it only answers the app that started it.
 //
@@ -14,6 +14,7 @@
 //   wheel|<x>|<y>|<n>  puts the mouse at x,y and turns the wheel n notches (negative = down), for scrolling captures
 //   ocr|<file>         the text in a picture, by Windows' own text recognition (no internet): {"text"} or {"error"}
 //   clipfiles|<file>   puts that file on the clipboard as a file (to paste into Discord, Explorer…): 1 or 0
+//   changed|<area>     tells Windows a setting changed (WM_SETTINGCHANGE, like Settings does): only "Control Panel\Keyboard"
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -50,6 +51,7 @@ static class W {
     [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
     [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeoutW(IntPtr h, uint msg, UIntPtr w, string l, uint flags, uint ms, out UIntPtr res);
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int size);
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int size);
 }
@@ -183,6 +185,26 @@ static class AgHelper {
         return ok;
     }
 
+    // runas|<exe>: starts that program as administrator. Windows asks first (its own prompt); nothing starts without a Yes there.
+    // "1" started, "c" the prompt was answered No, "0" it couldn't be started
+    static string RunAs(string file) {
+        try {
+            if (!File.Exists(file)) return "0";
+            var si = new ProcessStartInfo(file) { UseShellExecute = true, Verb = "runas", WorkingDirectory = Path.GetDirectoryName(file) };
+            Process.Start(si); return "1";
+        } catch (System.ComponentModel.Win32Exception e) { return e.NativeErrorCode == 1223 ? "c" : "0"; }
+        catch { return "0"; }
+    }
+
+    // changed|<area>: tells every window that a setting changed, the way Windows' own Settings does after it writes one
+    // (WM_SETTINGCHANGE to all top windows), so Windows picks it up right away. Only the areas listed here; nothing else is sent.
+    static readonly string[] AREAS = { "Control Panel\\Keyboard" };
+    static string Changed(string area) {
+        if (Array.IndexOf(AREAS, area) < 0) return "0";
+        try { UIntPtr r; W.SendMessageTimeoutW((IntPtr)0xFFFF, 0x001A, UIntPtr.Zero, area, 0x0002 /* skip windows that hang */, 3000, out r); return "1"; }
+        catch { return "0"; }
+    }
+
     static string Answer(string line) {
         string[] p = line.Split('|');
         switch (p[0]) {
@@ -196,6 +218,8 @@ static class AgHelper {
             case "wheel": { int x, y, n; return p.Length > 3 && int.TryParse(p[1], out x) && int.TryParse(p[2], out y) && int.TryParse(p[3], out n) ? Wheel(x, y, n) : "{}"; }
             case "ocr": return p.Length > 1 ? Ocr(line.Substring(4)) : "{}";
             case "clipfiles": return p.Length > 1 ? ClipFiles(line.Substring(10)) : "0";
+            case "runas": return p.Length > 1 ? RunAs(line.Substring(6)) : "0";
+            case "changed": return p.Length > 1 ? Changed(line.Substring(8)) : "0";
             default: return "";
         }
     }

@@ -68,12 +68,16 @@ process.on("unhandledRejection", (e) => alog("unhandled: " + (e && e.stack || e)
 
 /* ------------------------------------------------------------------ settings and history (userData) */
 const DATA = () => app.getPath("userData");
+// no hotkey is set until you choose one (Settings → Hotkeys; ShareX's usual keys are suggested there)
 const HOTKEYS = { region: "", window: "", full: "", record: "", gif: "", color: "", ocr: "", qr: "", scroll: "", fixed: "", pause: "" };
 const DEFAULTS = {
   folder: "", hotkeys: HOTKEYS, startup: false, fixed: null,       // fixed: the set region {display, x, y, width, height}
   afterShot: { save: false, copy: false, edit: false, notify: false },      // what happens after a screenshot
   afterRec: { notify: false },
   hideSelf: false,
+  // Take over Print screen (Windows 11, off at first): Windows' "Print screen opens screen capture" setting is turned off
+  // and Print screen does prtAction here; prtPrev: what that Windows setting was before (put back when it's turned off)
+  prtTake: false, prtAction: "region", prtPrev: null,
   editorWindow: false,            // everything opens inside the main window (on: the editor gets its own window, one per picture)                 // the app's own window is left out of every capture (like OBS), so it doesn't have to hide first
   cursor: false, recFps: 30, recAudio: false, gifFps: 20, gifWidth: 720, delay: 0,
   recQuality: "balanced",        // video sharpness (bitrate): small, balanced, high, best
@@ -91,8 +95,11 @@ const saveSettings = () => writeJson("settings.json", S);
 const saveHistory = () => { if (H.length > 3000) H = H.slice(-3000); writeJson("history.json", H); };
 /* Files you make go to Documents\<the app's name> unless you chose a folder. A folder this app used before (another
    default) stays in use while it holds files, so an update never moves them by itself. */
-const docsDefault = (name, before) => { const def = path.join(app.getPath("documents"), name); if (before && before !== def) { try { if (require("fs").readdirSync(before).length) return before; } catch {} } return def; };
+const docsDefault = (name, before) => require("./savedir").home(name, before);      // C:\aGolden\<app>\Files, or an older folder that still has files
 const folder = () => S.folder || docsDefault(APP, path.join(app.getPath("pictures"), APP));
+// the captures this app saved (its History), still where they were saved and the same size: only these ever move
+// with Change… / Use the default (a folder you picked can hold other files, and those stay)
+const ownFiles = () => H.filter((h) => { try { const st = fs.statSync(h.path); return st.isFile() && (h.size == null || !h.size || st.size === h.size); } catch { return false; } }).map((h) => h.path);
 function stamp() { const d = new Date(), z = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}-${z(d.getSeconds())}`; }
 /* Sorting captures into folders (Settings → Files): by kind (Screenshots, Videos, GIFs), by the program that was in front,
    and by year, month (the default) or day. captures\Screenshots\Brave Browser\2026-11\Capture_….png */
@@ -537,7 +544,47 @@ function readSnip() {
     } catch { res(false); }
   });
 }
-const usesPrt = () => Object.values(S.hotkeys).some((a) => /PrintScreen/i.test(a || ""));
+// the Windows setting as it is: "missing" (Windows' default: on), 0 (off) or 1 (on)
+function readSnipRaw() {
+  return new Promise((res) => {
+    let out = ""; try {
+      const p = spawn("reg.exe", ["query", "HKCU\\Control Panel\\Keyboard", "/v", "PrintScreenKeyForSnippingEnabled"], { windowsHide: true });
+      p.stdout.on("data", (d) => { out += d; }); p.on("error", () => res("missing"));
+      p.on("exit", () => { const m = /PrintScreenKeyForSnippingEnabled\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(out); res(m ? (parseInt(m[1], 16) ? 1 : 0) : "missing"); });
+    } catch { res("missing"); }
+  });
+}
+// sets that Windows setting (the same switch as Settings > Accessibility > Keyboard): 0, 1, or "missing" (the value removed)
+function writeSnip(v) {
+  const args = v === "missing" ? ["delete", "HKCU\\Control Panel\\Keyboard", "/v", "PrintScreenKeyForSnippingEnabled", "/f"]
+    : ["add", "HKCU\\Control Panel\\Keyboard", "/v", "PrintScreenKeyForSnippingEnabled", "/t", "REG_DWORD", "/d", String(v ? 1 : 0), "/f"];
+  return new Promise((res) => { try { const p = spawn("reg.exe", args, { windowsHide: true, stdio: "ignore" }); p.on("exit", res); p.on("error", res); } catch { res(); } })
+    .then(() => snipChanged());
+}
+// then Windows is told the keyboard settings changed (what its own Settings page does after flipping that switch), so
+// Print screen follows right away, without signing out. Through the app's helper (one message to every window).
+async function snipChanged() {
+  try { const r = await AH.ask("changed|Control Panel\\Keyboard", 5000); if (r !== "1") alog("Windows wasn't told the Print screen setting changed (helper: " + r + ")", true); } catch {}
+}
+// Take over Print screen: on = the Windows setting off (what it was is kept), Print screen does prtAction;
+// off = the Windows setting goes back to what it was. Also undone by Reset and Uninstall (danger.js onGone).
+async function takePrt(on) {
+  if (process.platform !== "win32") return;
+  if (on) {
+    if (!S.prtTake || S.prtPrev === null) S.prtPrev = await readSnipRaw();
+    S.prtTake = true; await writeSnip(0);
+    alog("Print screen taken over (Windows setting was " + S.prtPrev + ")");
+  } else if (S.prtTake) {
+    const prev = S.prtPrev === null ? "missing" : S.prtPrev;
+    S.prtTake = false; S.prtPrev = null; await writeSnip(prev);
+    alog("Print screen handed back to Windows (setting back to " + prev + ")");
+  }
+  saveSettings(); await wait(300); hotkeys(); await checkSnip(false); if (tray) trayMenu();
+}
+// Reset and Uninstall (Settings → Danger zone) hand Print screen back to Windows first
+try { require("./danger").onGone(async () => { if (S.prtTake) { await writeSnip(S.prtPrev === null ? "missing" : S.prtPrev); S.prtTake = false; S.prtPrev = null; saveSettings(); alog("Print screen handed back to Windows (Danger zone)"); } }); } catch {}
+const PRT_ACTIONS = ["region", "full", "window", "fixed", "record", "gif", "ocr", "scroll"];
+const usesPrt = () => S.prtTake || Object.values(S.hotkeys).some((a) => /PrintScreen/i.test(a || ""));
 async function checkSnip(tell) {
   if (process.platform !== "win32") return;
   const was = snipOn; snipOn = usesPrt() && await readSnip();
@@ -546,8 +593,12 @@ async function checkSnip(tell) {
 }
 function hotkeys() {
   globalShortcut.unregisterAll(); hotkeyFail = {};
+  // Take over Print screen: the plain key does the chosen action (a hotkey set to plain Print screen waits until it's off)
+  const take = process.platform === "win32" && S.prtTake && ACTIONS[S.prtAction] && !WIN_ONLY.includes(S.prtAction);
+  if (take) { let ok = false; try { ok = globalShortcut.register("PrintScreen", () => { ACTIONS[S.prtAction](); }); } catch { ok = false; } if (!ok) hotkeyFail.prt = true; }
   for (const [k, acc] of Object.entries(S.hotkeys)) {
     if (!acc || !ACTIONS[k] || WIN_ONLY.includes(k)) continue;
+    if (take && /^printscreen$/i.test(acc)) continue;
     let ok = false;
     try { ok = globalShortcut.register(acc, () => { ACTIONS[k](); }); } catch { ok = false; }
     if (!ok) hotkeyFail[k] = true;
@@ -607,9 +658,11 @@ const fromDataUrl = (u) => { const m = /^data:image\/(png|jpeg|webp);base64,(.+)
 const calls = {
   setFixed: async () => { if (!S.hideSelf) { win && win.hide(); await wait(300); } const f = await setFixed(); if (!S.hideSelf) win && win.show(); return { settings: S, hotkeyFail, set: !!f }; },
   clearFixed: async () => { S.fixed = null; saveSettings(); if (tray) trayMenu(); return { settings: S, hotkeyFail }; },
-  state: async () => ({ version: app.getVersion(), settings: S, folder: folder(), hotkeyFail, snip: snipOn, recording: !!rec, platform: process.platform === "win32" ? "windows" : "linux" }),
+  state: async () => ({ version: app.getVersion(), settings: S, folder: folder(), folderCustom: !!S.folder, hotkeyFail, snip: snipOn, recording: !!rec, platform: process.platform === "win32" ? "windows" : "linux" }),
   settings: async (a) => {
     for (const k of ["cursor", "recAudio", "startup", "hideSelf", "editorWindow"]) if (k in a) S[k] = !!a[k];
+    if (typeof a.prtAction === "string" && PRT_ACTIONS.includes(a.prtAction)) S.prtAction = a.prtAction;
+    if ("prtTake" in a && !!a.prtTake !== !!S.prtTake) await takePrt(!!a.prtTake);
     if ("hideSelf" in a) applyHideSelf();
     if ("recQuality" in a && ["small", "balanced", "high", "best"].includes(a.recQuality)) S.recQuality = a.recQuality;
     for (const [k, lo, hi] of [["recFps", 5, 60], ["gifFps", 5, 50], ["gifWidth", 0, 1920], ["delay", 0, 10]]) if (k in a) S[k] = Math.max(lo, Math.min(hi, Math.round(Number(a[k])) || 0));
@@ -623,16 +676,27 @@ const calls = {
     return { settings: S, hotkeyFail };
   },
   // Windows 11 keeps the Print screen key for the Snipping Tool; this is the same switch as in Settings > Accessibility > Keyboard
+  // Windows' own page with "Use the Print screen key to open screen capture" (Settings → Accessibility → Keyboard),
+  // for people who'd rather flip it themselves or check it: only asks Windows to open its Settings page
+  openSnipSetting: async () => { if (process.platform !== "win32") return { ok: false }; try { await shell.openExternal("ms-settings:easeofaccess-keyboard"); return { ok: true }; } catch (e) { return { ok: false, error: String(e.message || e) }; } },
   freePrintScreen: async () => {
-    await new Promise((res) => { try { const p = spawn("reg.exe", ["add", "HKCU\\Control Panel\\Keyboard", "/v", "PrintScreenKeyForSnippingEnabled", "/t", "REG_DWORD", "/d", "0", "/f"], { windowsHide: true, stdio: "ignore" }); p.on("exit", res); p.on("error", res); } catch { res(); } });
+    await writeSnip(0);
     await wait(400); hotkeys(); await checkSnip(false); if (tray) trayMenu();
     alog("print screen key freed · still unavailable: " + (Object.keys(hotkeyFail).join(",") || "none") + " · Windows setting " + (snipOn ? "still on" : "off"));
     return { hotkeyFail, snip: snipOn };
   },
   pickFolder: async () => {
     const r = await dialog.showOpenDialog(win, { title: "Where should captures be saved?", defaultPath: folder(), properties: ["openDirectory", "createDirectory"] });
-    if (!r.canceled && r.filePaths[0]) { const sd = require("./savedir"), was = folder(), m = await sd.offerMove(was, r.filePaths[0], win); S.folder = r.filePaths[0]; saveSettings(); if (m.moved && sd.remap(H, "path", was, r.filePaths[0], m)) saveHistory(); }
-    return { folder: folder() };
+    if (!r.canceled && r.filePaths[0]) { const sd = require("./savedir"), was = folder(), m = await sd.offerMove(was, r.filePaths[0], win, { only: ownFiles() }); S.folder = r.filePaths[0]; saveSettings(); if (m.moved && sd.remap(H, "path", was, r.filePaths[0], m)) saveHistory(); }
+    return { folder: folder(), custom: !!S.folder };
+  },
+  // "Use the default": back to C:\Users\<you>\aGolden\<app>\Files (offers to move what's in the folder you picked)
+  defaultFolder: async () => {
+    if (!S.folder) return { folder: folder(), custom: false };
+    const sd = require("./savedir"), was = folder(), def = docsDefault(APP, path.join(app.getPath("pictures"), APP));
+    const m = await sd.offerMove(was, def, win, { only: ownFiles() }); S.folder = ""; saveSettings();
+    if (m.moved && sd.remap(H, "path", was, def, m)) saveHistory();
+    return { folder: folder(), custom: false };
   },
   // screenshots hide the window first so it isn't in the picture; recordings leave it where it is (you start them with ▶)
   capture: async (a) => { const f = ACTIONS[a.mode]; if (!f || WIN_ONLY.includes(a.mode)) return {}; if (win && !win.isDestroyed() && a.mode !== "record" && a.mode !== "gif" && !S.hideSelf) { win.hide(); await wait(280); } f(); return {}; },
@@ -724,7 +788,10 @@ ipcMain.handle("update-check", async () => {
   
   try {
     const res = await fetch(RELEASES, { headers: ghHeaders("application/vnd.github+json") });
-    if (!res.ok) return { ok: false, error: "http-" + res.status, current };
+    // why GitHub said no, in words the person can act on: its hourly limit for this network (copies without a key share
+    // 60 checks an hour per network), no release right now (one being published), or a refused key
+    if (!res.ok) return { ok: false, error: (res.status === 403 || res.status === 429) && res.headers.get("x-ratelimit-remaining") === "0" ? "rate-limit" : "http-" + res.status,
+      reset: Number(res.headers.get("x-ratelimit-reset")) || 0, keyed: !!token, current };
     const rel = await res.json();
     const latest = String(rel.tag_name || "").replace(/^v/, "");
     const asset = (rel.assets || []).find((a) => a.name === EXE_NAME);
@@ -799,7 +866,11 @@ app.whenReady().then(() => {
   hotkeys(); if (tray) trayMenu();
   helperStart();
   alog("started" + (startHidden ? " (hidden)" : "") + " · hotkeys unavailable: " + (Object.keys(hotkeyFail).join(",") || "none"));
-  setTimeout(() => checkSnip(true), 2500);
+  setTimeout(async () => {
+    // Take over Print screen is on, but Windows switched its own setting back on (a Windows update can): off again
+    if (process.platform === "win32" && S.prtTake && (await readSnipRaw()) !== 0) { await writeSnip(0); alog("Print screen: Windows' setting was back on, turned off again"); await wait(300); hotkeys(); }
+    checkSnip(true);
+  }, 2500);
 });
 app.on("window-all-closed", () => {});
 app.on("before-quit", () => { quitting = true; try { AH.stop(); } catch {} try { dropTemp(); } catch {} flushLog(); });

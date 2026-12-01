@@ -310,12 +310,18 @@ html[data-agtheme=light] ::-webkit-scrollbar-thumb{background:#c3c8cf}
     </div>
     <div class="card">
       <b>Hotkeys</b>
+      <div id="prtBox" hidden style="margin:8px 0 10px">
+        <label class="toggle"><input type="checkbox" id="sPrt"> Take over the Print screen key <span class="dim">(Windows 11 opens its own Snipping Tool with it. On: that Windows setting is turned off and Print screen does what you pick below. Off: the Windows setting goes back to how it was. While aGoldenCapture isn't running, Print screen does nothing. Reset and Uninstall in the Danger zone hand it back to Windows too.)</span></label>
+        <div class="kv" id="prtRow" hidden style="margin:6px 0 0 28px">Print screen does: <select id="sPrtAct"></select></div>
+        <div class="bad" id="prtNote" hidden style="margin:6px 0 0 28px"></div>
+        <div class="hint" style="margin:6px 0 0 28px">Rather do it yourself, or want to check it? The switch is Windows' own <b>Use the Print screen key to open screen capture</b>. <button type="button" class="ghost small" id="prtOpen">Open the Windows setting</button></div>
+      </div>
       <div class="hint" id="keysHint" style="margin:4px 0 10px">Click a box, then press the keys. Backspace clears it. They work anywhere in Windows while aGoldenCapture runs in the tray.</div>
       <div class="keys" id="keys"></div>
     </div>
     <div class="card">
       <b>Files</b>
-      <div class="row" style="margin-top:8px"><span class="kv" id="sFolder" style="flex:1;overflow-wrap:anywhere"></span><button type="button" class="ghost small" id="sPick">Change…</button><button type="button" class="ghost small" id="sOpen">Open</button></div>
+      <div class="row" style="margin-top:8px"><span class="kv" id="sFolder" style="flex:1;overflow-wrap:anywhere"></span><button type="button" class="ghost small" id="sPick">Change…</button><button type="button" class="ghost small" id="sOpen">Open</button><button type="button" class="ghost small" id="sDefault" hidden title="Back to C:\Users\<you>\aGolden\aGoldenCapture\Files (asks whether to move what's in the folder you picked)">Use the default</button></div>
       <div id="sortDesk"></div>
       <label class="toggle"><input type="checkbox" data-k="startup"> <span id="startLbl">Start with Windows (in the tray)</span></label>
     </div>
