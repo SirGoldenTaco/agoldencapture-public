@@ -29,6 +29,12 @@ aGoldenCapture (it turns off Settings → Accessibility → Keyboard → "Use th
 On Linux, some desktops (most Wayland ones) don't let apps have hotkeys or capture the screen without asking: use the
 buttons in the app, or the tray icon.
 
+## Thanks to
+
+- **B.K** ([@blankedblaze-a11y](https://github.com/blankedblaze-a11y)): testing and ideas.
+- **ryuuko-kryoto** ([@ryuuko-kryoto](https://github.com/ryuuko-kryoto)): testing and ideas.
+- **licorecoil** ([@licorecoil](https://github.com/licorecoil)): testing and ideas.
+
 ## Preview
 
 <table>
