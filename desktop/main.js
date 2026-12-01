@@ -9,6 +9,9 @@
  *   pin.html       a capture kept on top of everything
  *   aghelper.exe   the helper program (helper/AgHelper.cs, built with the app): window positions (for snapping and window capture) and Windows' OCR
  */
+// this app's own portable/AppImage settings: kept (checked) in self.js, removed from the environment so nothing it
+// starts (apps it opens, tools, games) takes this app's file for its own
+require("./self").clean();
 const { app, BrowserWindow, ipcMain, net, shell, Tray, Menu, nativeImage, globalShortcut, screen, desktopCapturer, Notification, protocol, dialog, session } = require("electron");
 require("electron").app.on("session-created", (s) => { try { s.setSpellCheckerEnabled(false); s.setSpellCheckerLanguages([]); } catch (e) {} });   // no spelling dictionary downloaded from Google when the app opens
 const clipboard = require("./clip");      // the clipboard the same way on every Electron version (await it)
@@ -569,7 +572,7 @@ function createWindow(hidden) {
   // closing the window keeps aGoldenCapture in the tray, so the hotkeys keep working
   win.on("close", (e) => { if (!quitting && require("./tray").close()) { e.preventDefault(); win.hide(); } else if (!quitting && !require("./tray").okToQuit()) e.preventDefault(); else if (!quitting) { quitting = true; setImmediate(() => app.quit()); } });
 }
-function applyStartup() { try { app.setLoginItemSettings({ openAtLogin: !!S.startup, path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: ["--hidden"] }); } catch {} }
+function applyStartup() { try { app.setLoginItemSettings({ openAtLogin: !!S.startup, path: require("./self").portable() || process.execPath, args: ["--hidden"] }); } catch {} }
 function trayMenu() {
   const hk = (k) => (S.hotkeys[k] && !hotkeyFail[k] ? S.hotkeys[k] : undefined);
   tray.setContextMenu(Menu.buildFromTemplate([
@@ -730,7 +733,7 @@ ipcMain.handle("update-check", async () => {
   } catch { return { ok: false, error: "network", current }; }
 });
 ipcMain.handle("update-install", async (e) => {
-  const target = process.env.PORTABLE_EXECUTABLE_FILE || process.env.APPIMAGE;
+  const target = require("./self").file();
   if (!target) return { ok: false, error: "not-portable" };
   if (!exeAssetUrl) return { ok: false, error: "no-asset" };
   try {
