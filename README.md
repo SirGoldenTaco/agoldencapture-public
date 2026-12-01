@@ -41,6 +41,7 @@ buttons in the app, or the tray icon.
 - **Leyley** ([@blankedblaze-a11y](https://github.com/blankedblaze-a11y)): human brain, testing & ideas
 - **ryuuko-kryoto** ([@ryuuko-kryoto](https://github.com/ryuuko-kryoto)): human brain, testing & ideas
 - **licorecoil** ([@licorecoil](https://github.com/licorecoil)): human brain, testing & ideas
+- **paranoid.K** ([@ParanoidKryoTo](https://github.com/ParanoidKryoTo)): human brain, testing & ideas
 
 ## Preview
 
