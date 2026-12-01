@@ -755,7 +755,7 @@ async function edHide(beforeShare) {
   toast("Claude is looking for personal info…", false, 60000);
   const props = { boxes: { type: "array", description: "Every area to hide. Coordinates in thousandths of the picture's width (x, w) and height (y, h), 0 to 1000.",
     items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, w: { type: "number" }, h: { type: "number" }, what: { type: "string", description: "What it is, in 2-4 words (e.g. email address, full name, face)" } }, required: ["x", "y", "w", "h", "what"] } } };
-  const req = { model: "claude-sonnet-5-5", max_tokens: 2000, tool_choice: { type: "tool", name: "hide" },
+  const req = { model: "claude-sonnet-5-5", max_tokens: 2000, tool_choice: { type: "auto" }, system: "Answer only by calling the hide tool, with nothing else.",
     tools: [{ name: "hide", description: "Report the areas of the picture to blur.", input_schema: { type: "object", properties: props, required: ["boxes"] } }],
     messages: [{ role: "user", content: [
       { type: "image", source: { type: "base64", media_type: "image/jpeg", data: Editor.lookJpeg(1568) } },
