@@ -6,10 +6,12 @@
 const path = require("path"), fs = require("fs"), { spawn } = require("child_process");
 const S = { proc: null, ready: false, queue: [], buf: "", fails: 0, quitting: false, waiters: [] };
 
+// run from C:\Users\<you>\aGolden\<app>\bin, never from Temp: copied there and checked (SHA-256) by home.js
 function exePath() {
   const { app } = require("electron");
-  const packed = path.join(process.resourcesPath || "", "native", "aghelper.exe"), dev = path.join(__dirname, "native", "aghelper.exe");
-  return app.isPackaged && fs.existsSync(packed) ? packed : fs.existsSync(dev) ? dev : "";
+  try { const p = require("./home").helper(path.join("native", "aghelper.exe")); if (p) return p; } catch {}
+  const dev = path.join(__dirname, "native", "aghelper.exe");
+  return !app.isPackaged && fs.existsSync(dev) ? dev : "";
 }
 function start() {
   if (process.platform !== "win32" || S.proc || S.quitting || S.fails > 5) return;

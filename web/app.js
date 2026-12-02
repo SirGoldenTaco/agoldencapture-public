@@ -957,6 +957,8 @@ async function setOne(patch) { try { const r = await cap("settings", patch); ST.
 document.querySelectorAll("#setDesk input[type=checkbox][data-k]").forEach((c) => (c.onchange = () => setOne(c.dataset.g ? { [c.dataset.g]: { [c.dataset.k]: c.checked } } : { [c.dataset.k]: c.checked })));
 $("sDelay").onchange = () => setOne({ delay: +$("sDelay").value }); $("sFps").onchange = () => setOne({ recFps: +$("sFps").value });
 $("sGifFps").onchange = () => setOne({ gifFps: +$("sGifFps").value }); $("sGifW").onchange = () => setOne({ gifWidth: +$("sGifW").value });
+// the start setup shows Settings' cards (Hotkeys, Files…) one by one: they're drawn for each of its screens
+window.addEventListener("ag-setup-screen", async () => { try { if (DESK && !ST) ST = await cap("state"); drawSettings(); drawAccount(); } catch (e) { } });
 $("sPick").onclick = async () => { const r = await cap("pickFolder"); ST.folder = r.folder; ST.folderCustom = !!r.custom; drawSettings(); };
 $("sDefault").onclick = async () => { const r = await cap("defaultFolder"); ST.folder = r.folder; ST.folderCustom = false; drawSettings(); };
 $("sOpen").onclick = () => cap("openFolder");
@@ -1108,6 +1110,7 @@ $("histMore").onclick = () => loadHist(true);
   alog("opened" + (NATIVE.kind === "a" ? " on Android" : DESK ? " on Windows" : ""));
   if (DESK) {
     try { ST = await cap("state"); } catch (e) { toast(plain(e), true); }
+    try { drawSettings(); } catch (e) { }      // Settings' cards filled in now (the start setup shows them before Settings is ever opened)
     window.native.onCap((name, d) => {
       if (name === "captured") {
         refresh();

@@ -17,3 +17,4 @@ contextBridge.exposeInMainWorld("native", {
   onToolProgress: (cb) => { const f = (_e, k, pct, msg) => cb(k, pct, msg); ipcRenderer.on("media-tool-progress", f); return () => ipcRenderer.removeListener("media-tool-progress", f); },
 });
 contextBridge.exposeInMainWorld("trayOpt", (v) => ipcRenderer.invoke("tray-opt", v));
+contextBridge.exposeInMainWorld("agVault", { get: (k) => ipcRenderer.sendSync("ag-vault", "get", String(k)), set: (k, v) => ipcRenderer.sendSync("ag-vault", "set", String(k), v == null ? "" : String(v)), safe: () => ipcRenderer.sendSync("ag-vault", "safe") });      // secrets, kept encrypted (home.js)

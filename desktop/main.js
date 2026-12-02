@@ -14,6 +14,7 @@
 require("./self").clean();
 const { app, BrowserWindow, ipcMain, net, shell, Tray, Menu, nativeImage, globalShortcut, screen, desktopCapturer, Notification, protocol, dialog, session } = require("electron");
 require("electron").app.on("session-created", (s) => { try { s.setSpellCheckerEnabled(false); s.setSpellCheckerLanguages([]); } catch (e) {} });   // no spelling dictionary downloaded from Google when the app opens
+require("./home").setup();      // everything in C:\Users\<you>\aGolden\<app> (Settings, Files, bin), wherever the .exe is; the old settings folder is moved there once
 const clipboard = require("./clip");      // the clipboard the same way on every Electron version (await it)
 
 // Ctrl + / Ctrl - / Ctrl 0 change the text size (each aGolden page handles it), instead of Electron's own zoom
@@ -74,7 +75,7 @@ const DEFAULTS = {
   folder: "", hotkeys: HOTKEYS, startup: false, fixed: null,       // fixed: the set region {display, x, y, width, height}
   afterShot: { save: false, copy: false, edit: false, notify: false },      // what happens after a screenshot
   afterRec: { notify: false },
-  hideSelf: false,
+  hideSelf: false,      // "Keep aGoldenCapture out of captures": off until you turn it on (so Snipping Tool and others can capture it)
   // Take over Print screen (Windows 11, off at first): Windows' "Print screen opens screen capture" setting is turned off
   // and Print screen does prtAction here; prtPrev: what that Windows setting was before (put back when it's turned off)
   prtTake: false, prtAction: "region", prtPrev: null,
@@ -87,6 +88,8 @@ let S = JSON.parse(JSON.stringify(DEFAULTS)), H = [];     // H: newest last, {id
 function loadData() {
   try { const j = JSON.parse(fs.readFileSync(path.join(DATA(), "settings.json"), "utf8"));
     S = Object.assign({}, DEFAULTS, j, { hotkeys: Object.assign({}, HOTKEYS, j.hotkeys), afterShot: Object.assign({}, DEFAULTS.afterShot, j.afterShot), afterRec: Object.assign({}, DEFAULTS.afterRec, j.afterRec), sort: Object.assign({}, DEFAULTS.sort, j.sort) }); } catch {}
+  // once: "Keep aGoldenCapture out of captures" was on before anyone chose it; it starts off now (turn it on in Settings)
+  if (!S.hideOffV1) { S.hideOffV1 = true; S.hideSelf = false; try { writeJson("settings.json", S); } catch {} }
   if (!S.inAppV1) { S.inAppV1 = true; S.editorWindow = false; try { writeJson("settings.json", S); } catch {} }      // once: the editor moves into the main window (Settings can bring its own window back)
   try { H = JSON.parse(fs.readFileSync(path.join(DATA(), "history.json"), "utf8")); if (!Array.isArray(H)) H = []; } catch { H = []; }
 }
@@ -170,9 +173,11 @@ function editorWindow(id, draft) {
   w.once("ready-to-show", () => { w.show(); w.focus(); });
   // the X with unsaved edits: ask first (the page says so through beforeunload)
   w.webContents.on("will-prevent-unload", (e) => {
-    const r = dialog.showMessageBoxSync(w, { type: "warning", title: APP, message: "Leave this edit?", detail: "Your edits aren't saved. Keep them as a draft to finish later (Capture tab → Drafts), or leave without them.", buttons: ["Save as draft", "Leave without saving", "Keep editing"], defaultId: 0, cancelId: 2, noLink: true });
-    if (r === 1) e.preventDefault();
-    else if (r === 0) w.webContents.executeJavaScript("window.__agcSaveDraft && window.__agcSaveDraft()").then((ok) => { if (ok && !w.isDestroyed()) w.destroy(); }).catch(() => {});
+    // not calling e.preventDefault() keeps the window (the page asked to stay); the app's own pop-up answers later
+    require("./agdialog").box(w, { type: "warning", title: APP, message: "Leave this edit?", detail: "Your edits aren't saved. Keep them as a draft to finish later (Capture tab → Drafts), or leave without them.", buttons: ["Save as draft", "Leave without saving", "Keep editing"], defaultId: 0, cancelId: 2, noLink: true }).then((x) => { const r = x.response;
+      if (r === 1) { if (!w.isDestroyed()) w.destroy(); }
+      else if (r === 0) w.webContents.executeJavaScript("window.__agcSaveDraft && window.__agcSaveDraft()").then((ok) => { if (ok && !w.isDestroyed()) w.destroy(); }).catch(() => {});
+    });
   });
   w.on("closed", () => { editors.delete(id); tellPage("refresh", {}); });
   w.loadFile(path.join(__dirname, "web", "index.html"), { query: draft ? { editor: id, draft: String(draft) } : { editor: id } });
