@@ -1,14 +1,11 @@
 ## What changed
 
-- **Changed: everything the app keeps is in one folder,** `C:\Users\<you>\aGolden\aGoldenCapture` (Linux `~/aGolden/aGoldenCapture`): `Settings`, `Files` and, if it needs one, its helper program in `bin` (checked against its SHA-256 before every start). Your settings are moved there once from `%APPDATA%\aGoldenCapture` (Linux `~/.config/aGoldenCapture`); the old folder is removed only after the copy is checked.
-- **Changed:** the .exe and the AppImage run from any folder, and you can move them any time; the app never moves itself.
-- **Changed: your Claude API key is kept encrypted** (Windows: DPAPI; Linux: the system keyring, or only while the app runs if there's none). One kept in plain text by an earlier version is encrypted the first time it's read.
-- **Changed: Danger zone.** **Uninstall** now also removes the app's settings, and **keeps your saved files** unless you tick **Also delete my saved files (N files, X MB)** (unticked). **Reset the app** empties only its settings. A folder you picked yourself always stays.
-- **Changed:** every pop-up is the app's own, in its look. A command window (while an update installs, or for Reset / Uninstall) is announced first by a pop-up saying what it does.
-- **New: Settings → aGoldenHub:** a card showing one of the other public aGolden apps, with a link to [aGoldenHub](https://github.com/SirGoldenTaco/agoldenhub-public), and **Show the aGoldenHub bar at the bottom of the app** (off). Plain links: nothing is loaded or sent.
-- **Changed: Settings** is one panel with a card per group; each group's title folds it (remembered on this device).
-- **Fixed:** opening the app right after closing it no longer says it's already open: it waits a few seconds and opens.
-- **Changed:** **Keep aGoldenCapture out of captures** is turned off once when this version first opens, also if you had it on: turn it back on in Settings → Recording if you want it (it then stays).
-- **Fixed:** the start setup's Hotkeys and Files screens were empty until Settings had been opened once.
+- **The app uses the window's whole width** and adapts when you resize it, on every tab. Settings shows its cards in two or three columns on a wide window and in one on a narrow one.
+- **Pop-ups are easier to read:** a line under the app's name, a bigger title and bigger buttons; files and folders are shown in their own boxes; a short text no longer gets a scroll bar.
+- **Fixed: an empty tick box in pop-ups** that have no tick box.
+- **The Quit question has a tick box: Don't ask again.** Ticking it and pressing Quit turns **Ask before quitting** off; Settings turns it back on. No other pop-up has it.
+- **Fixed: Settings could show a group meant for another device** (a phone-only group on the PC).
+- **Fixed: messages in the video editor stayed hidden after a clip was opened,** so **Save a copy** and **Save & copy link** showed no progress and no error and seemed to do nothing.
+- **Settings → Files:** when an older default folder still holds files and is in use, it is named as such, with a **Move to the aGolden folder** button. It asks before moving, and only the captures the app saved there move.
 
-No new internet connections, and every setting stays off (the new aGoldenHub bar too).
+No new internet connections, and every setting stays off.

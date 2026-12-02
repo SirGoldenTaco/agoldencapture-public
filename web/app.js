@@ -16,7 +16,7 @@ const ACTIONS = [
 let ST = null, tab = "cap", hist = { kind: "", items: [], total: 0, sort: "date", dir: "desc" }, ups = { kind: "", items: [], total: 0, sort: "date", dir: "desc" }, latest = [], editing = null;
 
 const ago = (t) => { const s = (Date.now() - t) / 1000; if (s < 90) return "just now"; if (s < 3600) return Math.floor(s / 60) + " min ago"; if (s < 86400) return Math.floor(s / 3600) + " h ago"; if (s < 86400 * 7) return Math.floor(s / 86400) + " d ago"; return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); };
-let toastT; function toast(m, bad, ms) { const t = $("toast"); t.textContent = m; t.className = "show" + (bad ? " bad" : ""); clearTimeout(toastT); toastT = setTimeout(() => (t.className = ""), ms || (bad ? 6000 : 3200)); }
+let toastT; function toast(m, bad, ms) { const t = $("toast"); t.hidden = false; t.textContent = m; t.className = "show" + (bad ? " bad" : ""); clearTimeout(toastT); toastT = setTimeout(() => (t.className = ""), ms || (bad ? 6000 : 3200)); }
 const plain = (e) => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 async function copyText(text) {
   try { if (DESK) await cap("copyText", { text }); else if (window.AndroidNative && window.AndroidNative.copyText) window.AndroidNative.copyText(text); else await navigator.clipboard.writeText(text); return true; } catch (e) { return false; }
@@ -108,7 +108,7 @@ async function openVideoEditor(id, draft) {
     const it = (await cap("item", { id })).item; if (!it) throw new Error("That file is gone.");
     toast("Opening…", false, 60000);
     const blob = await (await fetch("cap://local/" + id)).blob();
-    $("toast").hidden = true;
+    $("toast").className = "";                          // "Opening…" goes away (the box itself must stay usable: every later message uses it)
     if (V.url) URL.revokeObjectURL(V.url);
     V.it = it; V.url = URL.createObjectURL(blob); V.crop = null; V.asp = "0";
     V.fmt = it.kind === "gif" ? "gif" : "mp4";
@@ -898,7 +898,7 @@ function drawSettings() {
   const s = ST.settings;
   document.querySelectorAll("#setDesk input[type=checkbox][data-k]").forEach((c) => { c.checked = !!(c.dataset.g ? s[c.dataset.g][c.dataset.k] : s[c.dataset.k]); });
   $("sDelay").value = String(s.delay); $("sFps").value = String(s.recFps); $("sGifFps").value = String(s.gifFps); $("sGifW").value = String(s.gifWidth);
-  $("sFolder").textContent = ST.folder + (ST.folderCustom ? "" : " (default)"); $("sDefault").hidden = !ST.folderCustom;
+  $("sFolder").textContent = ST.folder + (ST.folderCustom ? "" : ST.folderOld ? " (older default, still in use)" : " (default)"); $("sDefault").hidden = !ST.folderCustom && !ST.folderOld; $("sDefault").textContent = ST.folderOld ? "Move to the aGolden folder" : "Use the default";
   qualBlock($("qualDesk"), s, false, async (p) => { await setOne(p); drawSettings(); });
   sortBlock($("sortDesk"), Object.assign({ date: "month", app: false, type: false }, s.sort), false, async (p) => { await setOne({ sort: p }); drawSettings(); });
   const fx = s.fixed;
@@ -959,8 +959,8 @@ $("sDelay").onchange = () => setOne({ delay: +$("sDelay").value }); $("sFps").on
 $("sGifFps").onchange = () => setOne({ gifFps: +$("sGifFps").value }); $("sGifW").onchange = () => setOne({ gifWidth: +$("sGifW").value });
 // the start setup shows Settings' cards (Hotkeys, Files…) one by one: they're drawn for each of its screens
 window.addEventListener("ag-setup-screen", async () => { try { if (DESK && !ST) ST = await cap("state"); drawSettings(); drawAccount(); } catch (e) { } });
-$("sPick").onclick = async () => { const r = await cap("pickFolder"); ST.folder = r.folder; ST.folderCustom = !!r.custom; drawSettings(); };
-$("sDefault").onclick = async () => { const r = await cap("defaultFolder"); ST.folder = r.folder; ST.folderCustom = false; drawSettings(); };
+$("sPick").onclick = async () => { const r = await cap("pickFolder"); ST.folder = r.folder; ST.folderCustom = !!r.custom; ST.folderOld = !!r.old; drawSettings(); };
+$("sDefault").onclick = async () => { const r = await cap("defaultFolder"); ST.folder = r.folder; ST.folderCustom = false; ST.folderOld = !!r.old; drawSettings(); };
 $("sOpen").onclick = () => cap("openFolder");
 
 /* ------------------------------------------------------------------ the Capture tab */

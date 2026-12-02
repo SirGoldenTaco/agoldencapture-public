@@ -126,7 +126,9 @@ opens it if you click its notification).
   moves by itself.
 - **Coming from an earlier version:** its settings are moved here once from `%APPDATA%\aGoldenCapture` (Linux `~/.config/aGoldenCapture`);
   the old folder is removed only after the copy is checked. A files folder an earlier version used that still holds
-  files keeps being used (nothing moves by itself).
+  files keeps being used (nothing moves by itself). **Settings → Files** then shows that folder as *(older default, still
+  in use)* with a **Move to the aGolden folder** button: it asks whether to move the captures the app saved there
+  (**Move them** / **Leave them where they are**; anything else in that folder stays), and new captures then go to `Files`.
 - **Keys (your Claude API key) are kept encrypted:** on Windows with Windows' own protection for your account (DPAPI), on Linux in the
   system keyring (without a keyring: only while the app runs, so you enter it again next time).
   One an earlier version kept in plain text is encrypted the first time it's read.
@@ -151,6 +153,8 @@ in-app pop-up says so first, with what it does: while an update installs (**Upda
 **Install right away when I press Check for updates**: Windows' own command prompt waits for the app to close, puts the
 new version in place of the old .exe, opens the app again and closes itself), and for **Reset the app** / **Uninstall**
 in the Danger zone (it finishes the job once the app has closed).
+
+The **Quit …?** question (shown when **Ask before quitting** is on) has a **Don't ask again** box: ticking it and pressing **Quit** turns **Ask before quitting** off, and Settings turns it back on. No other pop-up has such a box; the Danger zone and anything that moves or deletes files ask every time.
 
 ## Checking it yourself
 

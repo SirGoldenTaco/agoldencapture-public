@@ -99,7 +99,10 @@ const saveHistory = () => { if (H.length > 3000) H = H.slice(-3000); writeJson("
 /* Files you make go to Documents\<the app's name> unless you chose a folder. A folder this app used before (another
    default) stays in use while it holds files, so an update never moves them by itself. */
 const docsDefault = (name, before) => require("./savedir").home(name, before);      // C:\aGolden\<app>\Files, or an older folder that still has files
-const folder = () => S.folder || docsDefault(APP, path.join(app.getPath("pictures"), APP));
+const homeFiles = () => require("./home").files();      // C:\\Users\\<you>\\aGolden\\<app>\\Files
+// an older default that still has files stays in use until you press "Move to the aGolden folder" (S.useHome)
+const folder = () => S.folder || (S.useHome ? homeFiles() : docsDefault(APP, path.join(app.getPath("pictures"), APP)));
+const folderOld = () => { try { return !S.folder && path.resolve(folder()).toLowerCase() !== path.resolve(homeFiles()).toLowerCase(); } catch { return false; } };
 // the captures this app saved (its History), still where they were saved and the same size: only these ever move
 // with Change… / Use the default (a folder you picked can hold other files, and those stay)
 const ownFiles = () => H.filter((h) => { try { const st = fs.statSync(h.path); return st.isFile() && (h.size == null || !h.size || st.size === h.size); } catch { return false; } }).map((h) => h.path);
@@ -663,7 +666,7 @@ const fromDataUrl = (u) => { const m = /^data:image\/(png|jpeg|webp);base64,(.+)
 const calls = {
   setFixed: async () => { if (!S.hideSelf) { win && win.hide(); await wait(300); } const f = await setFixed(); if (!S.hideSelf) win && win.show(); return { settings: S, hotkeyFail, set: !!f }; },
   clearFixed: async () => { S.fixed = null; saveSettings(); if (tray) trayMenu(); return { settings: S, hotkeyFail }; },
-  state: async () => ({ version: app.getVersion(), settings: S, folder: folder(), folderCustom: !!S.folder, hotkeyFail, snip: snipOn, recording: !!rec, platform: process.platform === "win32" ? "windows" : "linux" }),
+  state: async () => ({ version: app.getVersion(), settings: S, folder: folder(), folderCustom: !!S.folder, folderOld: folderOld(), hotkeyFail, snip: snipOn, recording: !!rec, platform: process.platform === "win32" ? "windows" : "linux" }),
   settings: async (a) => {
     for (const k of ["cursor", "recAudio", "startup", "hideSelf", "editorWindow"]) if (k in a) S[k] = !!a[k];
     if (typeof a.prtAction === "string" && PRT_ACTIONS.includes(a.prtAction)) S.prtAction = a.prtAction;
@@ -693,15 +696,16 @@ const calls = {
   pickFolder: async () => {
     const r = await dialog.showOpenDialog(win, { title: "Where should captures be saved?", defaultPath: folder(), properties: ["openDirectory", "createDirectory"] });
     if (!r.canceled && r.filePaths[0]) { const sd = require("./savedir"), was = folder(), m = await sd.offerMove(was, r.filePaths[0], win, { only: ownFiles() }); S.folder = r.filePaths[0]; saveSettings(); if (m.moved && sd.remap(H, "path", was, r.filePaths[0], m)) saveHistory(); }
-    return { folder: folder(), custom: !!S.folder };
+    return { folder: folder(), custom: !!S.folder, old: folderOld() };
   },
   // "Use the default": back to C:\Users\<you>\aGolden\<app>\Files (offers to move what's in the folder you picked)
   defaultFolder: async () => {
-    if (!S.folder) return { folder: folder(), custom: false };
-    const sd = require("./savedir"), was = folder(), def = docsDefault(APP, path.join(app.getPath("pictures"), APP));
-    const m = await sd.offerMove(was, def, win, { only: ownFiles() }); S.folder = ""; saveSettings();
+    if (!S.folder && !folderOld()) return { folder: folder(), custom: false, old: false };
+    const sd = require("./savedir"), was = folder(), def = homeFiles();
+    try { fs.mkdirSync(def, { recursive: true }); } catch {}
+    const m = await sd.offerMove(was, def, win, { only: ownFiles() }); S.folder = ""; S.useHome = true; saveSettings();
     if (m.moved && sd.remap(H, "path", was, def, m)) saveHistory();
-    return { folder: folder(), custom: false };
+    return { folder: folder(), custom: false, old: folderOld() };
   },
   // screenshots hide the window first so it isn't in the picture; recordings leave it where it is (you start them with ▶)
   capture: async (a) => { const f = ACTIONS[a.mode]; if (!f || WIN_ONLY.includes(a.mode)) return {}; if (win && !win.isDestroyed() && a.mode !== "record" && a.mode !== "gif" && !S.hideSelf) { win.hide(); await wait(280); } f(); return {}; },
