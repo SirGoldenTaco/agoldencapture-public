@@ -10,6 +10,26 @@
 const { app, ipcMain, shell } = require("electron");
 const fs = require("fs"), path = require("path"), os = require("os"), crypto = require("crypto");
 const { execFile } = require("child_process");
+/* Unpacks a downloaded archive. Windows' own tar is called by its full path: a different tar.exe earlier on the PATH
+   (Git and other tools install one) can't read .zip files. If that fails and it is a .zip, Windows PowerShell's
+   Expand-Archive is tried. A failure says what each one answered and where the downloaded file is kept, so it can be
+   unpacked by hand and picked with Choose a file. */
+function agUnpack(file, dest) {
+  const W = process.platform === "win32", sys = path.join(process.env.SystemRoot || process.env.WINDIR || "C:\\Windows", "System32");
+  const run = (cmd, args, env) => new Promise((res) => { try { execFile(cmd, args, { windowsHide: true, timeout: 600000, env: Object.assign({}, process.env, env || {}) }, (err, so, se) => res(err ? String(String(se || "").trim().split(/\r?\n/).filter(Boolean).pop() || (err.code === "ENOENT" ? "not found on this PC" : err.code || err.message) || "failed").slice(0, 220) : "")); } catch (e) { res(String(e.message || e).slice(0, 220)); } });
+  return (async () => {
+    const why = [], t = await run(W ? path.join(sys, "tar.exe") : "tar", ["-xf", file, "-C", dest]);
+    if (!t) return;
+    why.push("tar: " + t);
+    if (W && /\.zip$/i.test(file)) {
+      try { fs.rmSync(dest, { recursive: true, force: true }); fs.mkdirSync(dest, { recursive: true }); } catch {}
+      const p = await run(path.join(sys, "WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath $env:AG_UNPACK_FILE -DestinationPath $env:AG_UNPACK_DEST -Force"], { AG_UNPACK_FILE: file, AG_UNPACK_DEST: dest });
+      if (!p) return;
+      why.push("PowerShell: " + p);
+    }
+    throw new Error("Couldn't unpack it. " + why.join(" · ") + ". The downloaded file is kept here: " + file + " (unpack it yourself, then use Choose a file…).");
+  })();
+}
 const U = require("./run-util");
 
 const WIN = process.platform === "win32", X = WIN ? ".exe" : "";
@@ -32,6 +52,7 @@ const TOOLS = [
 const UA = { "User-Agent": "aGoldenCapture", Accept: "application/vnd.github+json" };
 async function ghAsset(repo, re, tag) {
   const r = await fetch("https://api.github.com/repos/" + repo + "/releases/" + (tag ? "tags/" + tag : "latest"), { headers: UA, signal: AbortSignal.timeout(20000) });
+  if ((r.status === 403 || r.status === 429) && r.headers.get("x-ratelimit-remaining") === "0") { const t = new Date((Number(r.headers.get("x-ratelimit-reset")) || Date.now() / 1000 + 3600) * 1000); throw new Error("GitHub's hourly limit for this network is reached for now (60 asks an hour, shared by every app and browser here). Try again at " + t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "."); }
   if (!r.ok) throw new Error("GitHub answered " + r.status + " for " + repo + ".");
   const ver = (n) => ((/(\d+(?:\.\d+)+)/.exec(n) || [, "0"])[1]).split(".").map((x) => x.padStart(5, "0")).join(".");
   const j = await r.json(), a = (j.assets || []).filter((x) => re.test(x.name)).sort((x, y) => (ver(x.name) < ver(y.name) ? 1 : -1))[0];
@@ -70,7 +91,7 @@ async function getTool(e, key) {
     say(100, "Unpacking…");
     const into = path.join(toolsDir(), info.into), tmp = into + ".new";
     fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
-    await new Promise((ok, no) => execFile(WIN ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe") : "tar", ["-xf", file, "-C", tmp], { windowsHide: true, timeout: 600000 }, (err) => (err ? no(new Error("Couldn't unpack it.")) : ok())));
+    await agUnpack(file, tmp);
     const all = []; (function walk(d) { for (const n of fs.readdirSync(d)) { const p = path.join(d, n); if (fs.statSync(p).isDirectory()) walk(p); else all.push(p); } })(tmp);
     const found = {};
     for (const w of Object.keys(info.want)) { const parts = w.toLowerCase().split("/"); found[w] = all.find((p) => path.relative(tmp, p).toLowerCase().split(path.sep).slice(-parts.length).join("/") === parts.join("/")); }

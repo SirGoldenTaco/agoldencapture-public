@@ -32,7 +32,6 @@
       "i18n-main.js",
       "savedir.js",
       "clip.js",
-      "stitch.js",
       "media-core.js",
       "media-engine.js",
       "run-util.js",
@@ -45,7 +44,6 @@
       "recbar.html",
       "pin.html",
       "icon.png",
-      "update-config.json",
       "web/**/*"
     ],
     "directories": {

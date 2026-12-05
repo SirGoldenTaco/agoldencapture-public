@@ -22,9 +22,24 @@
     const video = { mandatory: { chromeMediaSource: "desktop", chromeMediaSourceId: init.sourceId, minFrameRate: fps, maxFrameRate: fps,
       minWidth: Math.round(init.screen.w * init.scale), maxWidth: Math.round(init.screen.w * init.scale), minHeight: Math.round(init.screen.h * init.scale), maxHeight: Math.round(init.screen.h * init.scale) } };
     if (!init.cursor) video.cursor = "never";
-    let src;
-    try { src = await navigator.mediaDevices.getUserMedia({ audio: init.audio ? { mandatory: { chromeMediaSource: "desktop" } } : false, video }); }
-    catch (e) { if (!init.audio) throw e; src = await navigator.mediaDevices.getUserMedia({ audio: false, video }); }     // no sound device: record without sound
+    // Three ways to get the screen, tried in turn (a newer Windows screen grabber refuses the first one on some PCs with
+    // "Could not start video source"): 1. the screen picked, at its exact size; 2. the same screen through the browser's
+    // own screen-share call (the app answers it itself, no chooser shows); 3. the screen picked, at whatever size comes.
+    const legacy = async (v) => {
+      try { return await navigator.mediaDevices.getUserMedia({ audio: init.audio ? { mandatory: { chromeMediaSource: "desktop" } } : false, video: v }); }
+      catch (e) { if (!init.audio) throw e; return await navigator.mediaDevices.getUserMedia({ audio: false, video: v }); }     // no sound device: record without sound
+    };
+    const loose = { mandatory: { chromeMediaSource: "desktop", chromeMediaSourceId: init.sourceId, maxFrameRate: fps } };
+    const ways = [["exact", () => legacy(video)], ["share", () => navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: fps, max: fps } }, audio: !!init.audio })], ["loose", () => legacy(loose)]];
+    // With sound: the screen-share call first. It is the one that brings the computer's sound on Windows today (asked
+    // for the old way, the recording got a sound track with nothing in it).
+    if (init.audio) ways.unshift(ways.splice(1, 1)[0]);
+    let src = null; const tried = [];
+    for (const [name, get] of ways) {
+      try { src = await get(); if (src && src.getVideoTracks().length) { if (tried.length) window.rec.note("screen source: " + name + " worked after " + tried.join("; ")); break; } src = null; tried.push(name + ": no picture"); }
+      catch (e) { tried.push(name + ": " + String((e && e.message) || e)); }
+    }
+    if (!src) throw new Error(tried.join("; "));
     let stream = src, timer = 0;
     if (init.crop) {
       const v = document.getElementById("v"), c = document.getElementById("c");

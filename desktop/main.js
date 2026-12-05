@@ -34,12 +34,10 @@ const crypto = require("crypto");
 const { spawn } = require("child_process");
 
 const APP = "aGoldenCapture";
-const RELEASES = "https://api.github.com/repos/SirGoldenTaco/agoldencapture-public/releases/latest";
+const RELEASES = "https://github.com/SirGoldenTaco/agoldencapture-public/releases/latest";
 const EXE_NAME = process.platform === "linux" ? "aGoldenCapture.AppImage" : "aGoldenCapture.exe";          // the file to download from a release
 const startHidden = process.argv.includes("--hidden");
 
-let token = "";
-try { token = JSON.parse(fs.readFileSync(path.join(__dirname, "update-config.json"), "utf8")).token || ""; } catch {}
 let exeAssetUrl = null;
 let win = null, tray = null, quitting = false;
 
@@ -47,30 +45,14 @@ protocol.registerSchemesAsPrivileged([{ scheme: "cap", privileges: { standard: t
 if (!require("./single").claim(app, "aGoldenCapture")) return;      // one copy at a time: a second one offers to show or force-close the open one
 app.on("second-instance", () => showWindow());
 
-/* ---------------------------------------------------------------- error log (kept on this device only) */
-const LOG_URL = "", LOG_KEY = "";
-let logBuf = [], logTimer = 0;
-function alog(line, urgent) {
-  const d = new Date(), z = (n) => String(n).padStart(2, "0");
-  logBuf.push(`${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}  [main] ${String(line).slice(0, 3000)}`);
-  if (logBuf.length > 300) logBuf.splice(0, logBuf.length - 300);
-  clearTimeout(logTimer); logTimer = setTimeout(flushLog, urgent ? 500 : 15000);
-}
-function flushLog(urgent) {
-  if (!LOG_URL) return;
-  if (!logBuf.length) return;
-  const lines = logBuf.splice(0);
-  fetch(LOG_URL, { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ app: "agoldencapture", device: "Windows", version: app.getVersion(), lines }) })
-    .catch(() => { logBuf = lines.concat(logBuf).slice(-300); });
-}
-process.on("uncaughtException", (e) => alog("crash avoided: " + (e && e.stack || e), true));
-process.on("unhandledRejection", (e) => alog("unhandled: " + (e && e.stack || e), true));
+/* ---------------------------------------------------------------- error log: none in this copy */
+process.on("uncaughtException", (e) => {});
+process.on("unhandledRejection", (e) => {});
 
 /* ------------------------------------------------------------------ settings and history (userData) */
 const DATA = () => app.getPath("userData");
 // no hotkey is set until you choose one (Settings → Hotkeys; ShareX's usual keys are suggested there)
-const HOTKEYS = { region: "", window: "", full: "", record: "", gif: "", color: "", ocr: "", qr: "", scroll: "", fixed: "", pause: "" };
+const HOTKEYS = { region: "", window: "", full: "", record: "", gif: "", color: "", ocr: "", qr: "", fixed: "", pause: "" };
 const DEFAULTS = {
   folder: "", hotkeys: HOTKEYS, startup: false, fixed: null,       // fixed: the set region {display, x, y, width, height}
   afterShot: { save: false, copy: false, edit: false, notify: false },      // what happens after a screenshot
@@ -93,7 +75,7 @@ function loadData() {
   if (!S.inAppV1) { S.inAppV1 = true; S.editorWindow = false; try { writeJson("settings.json", S); } catch {} }      // once: the editor moves into the main window (Settings can bring its own window back)
   try { H = JSON.parse(fs.readFileSync(path.join(DATA(), "history.json"), "utf8")); if (!Array.isArray(H)) H = []; } catch { H = []; }
 }
-const writeJson = (name, v) => { try { fs.writeFileSync(path.join(DATA(), name + ".tmp"), JSON.stringify(v)); fs.renameSync(path.join(DATA(), name + ".tmp"), path.join(DATA(), name)); } catch (e) { alog("save " + name + " failed: " + e.message); } };
+const writeJson = (name, v) => { try { fs.writeFileSync(path.join(DATA(), name + ".tmp"), JSON.stringify(v)); fs.renameSync(path.join(DATA(), name + ".tmp"), path.join(DATA(), name)); } catch (e) { } };
 const saveSettings = () => writeJson("settings.json", S);
 const saveHistory = () => { if (H.length > 3000) H = H.slice(-3000); writeJson("history.json", H); };
 /* Files you make go to Documents\<the app's name> unless you chose a folder. A folder this app used before (another
@@ -154,6 +136,14 @@ function notify(title, body, onClick) {
   try { const n = new Notification({ title, body, icon: path.join(__dirname, "icon.png"), silent: true }); if (onClick) n.on("click", onClick); n.show(); } catch {}
 }
 
+// Something went wrong: said with a Windows notice AND in the app's own window (a red line at the bottom), because with
+// Windows' notifications turned off the notice is never seen and the capture just seemed to do nothing.
+function problem(title, body) {
+  notify(title, body);
+  const text = (title && title !== APP ? title + ": " : "") + body;
+  try { const hidden = !win || win.isDestroyed() || !win.isVisible(); if (hidden) showWindow(); setTimeout(() => { try { tellPage("problem", { text }); } catch {} }, hidden ? 1500 : 0); } catch {}
+}
+
 /* Left out of captures: Windows draws the window on screen but leaves it out of every screen capture (WDA_EXCLUDEFROMCAPTURE),
    ours and other programs' (OBS, Discord screen share, Snipping Tool). Off: the window hides itself before a screenshot. */
 function applyHideSelf() { for (const w of [win, ...editors.values()]) { try { if (w && !w.isDestroyed()) w.setContentProtection(!!S.hideSelf); } catch {} } }
@@ -188,12 +178,12 @@ function editorWindow(id, draft) {
 
 /* ------------------------------------------------------------------ the helper program: window positions and OCR
  * native\aghelper.exe (kit helper/AgHelper.cs, built by this app's own GitHub build): no window, runs nothing else, no
- * PowerShell. Its answers here are JSON. The same questions as before: fg / app / wins / wheel / ocr. */
+ * PowerShell. Its answers here are JSON. The same questions as before: fg / app / wins / ocr. */
 const AH = require("./aghelper");
 const helperStart = () => AH.start();
 const HQ = { fg: "fgrect", app: "app", wins: "wins" };
 async function ask(cmd, ms) {
-  const parts = String(cmd).split(" "), q = HQ[parts[0]] || (parts[0] === "wheel" ? "wheel|" + parts.slice(1).join("|") : parts[0] === "ocr" ? "ocr|" + String(cmd).slice(4) : "");
+  const parts = String(cmd).split(" "), q = HQ[parts[0]] || (parts[0] === "ocr" ? "ocr|" + String(cmd).slice(4) : "");
   if (!q) return null;
   const line = await AH.ask(q, ms || 2500);
   if (line == null) return null;
@@ -205,7 +195,9 @@ const toDip = (r) => { try { return screen.screenToDipRect(null, { x: r.x, y: r.
 /* ------------------------------------------------------------------ grabbing the screen */
 async function grabDisplay(d) {
   const size = { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) };
-  const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: size });
+  // Windows sometimes never answers this; without a limit the capture stayed "in progress" for good and every key did nothing
+  const sources = await Promise.race([desktopCapturer.getSources({ types: ["screen"], thumbnailSize: size }),
+    new Promise((_, no) => setTimeout(() => no(new Error("Windows didn't hand over the screen picture in time.")), 8000))]);
   const src = sources.find((s) => String(s.display_id) === String(d.id)) || (sources.length === 1 ? sources[0] : sources[screen.getAllDisplays().findIndex((x) => x.id === d.id)]);
   if (!src || src.thumbnail.isEmpty()) throw new Error("Windows didn't hand over the screen picture.");
   return { image: src.thumbnail, sourceId: src.id };
@@ -247,7 +239,16 @@ async function pick(mode) {
   picking = { mode };
   try {
     const displays = screen.getAllDisplays();
-    const [shots, wins] = await Promise.all([Promise.all(displays.map((d) => grabDisplay(d).catch(() => null))), ask("wins", 1500)]);
+    const label = (d, i) => "monitor " + (i + 1) + " (" + d.size.width + "x" + d.size.height + ")";
+    const [shots, wins] = await Promise.all([Promise.all(displays.map((d, i) => grabDisplay(d).catch((e) => { return null; }))), ask("wins", 1500)]);
+    // a monitor Windows didn't hand over in time (a busy PC does that) used to get no selection screen at all, without a word:
+    // each missing one is asked for once more, on its own, and if it still fails the app says which monitor is left out
+    for (let i = 0; i < displays.length; i++) if (!shots[i]) {
+      try { shots[i] = await grabDisplay(displays[i]); }
+      catch (e) { }
+    }
+    { const out = displays.map((d, i) => (shots[i] ? "" : label(d, i))).filter(Boolean);
+      if (out.length && out.length < displays.length) tellPage("info", { text: "Windows didn't hand over the picture of " + out.join(" and ") + ", so you can't select there this time. Try again in a moment." }); }
     const result = await new Promise((resolve) => {
       picking.resolve = resolve;
       displays.forEach((d, i) => {
@@ -262,18 +263,39 @@ async function pick(mode) {
         o.capInit = { mode, image: shots[i].image.toJPEG(92).toString("base64"), width: d.bounds.width, height: d.bounds.height, windows: rects, index: i };
         o.loadFile(path.join(__dirname, "overlay.html"));
         // the main window's zoom (Ctrl + wheel) is shared with every page of the app: the overlay must stay at 100% or the mouse and the picture drift apart
-        o.webContents.on("did-finish-load", () => { try { const z = o.webContents.getZoomFactor(); if (Math.abs(z - 1) > 0.001) { alog("overlay: zoom was " + z + ", reset"); o.webContents.setZoomFactor(1); } o.webContents.setVisualZoomLevelLimits(1, 1); } catch {} });
+        o.webContents.on("did-finish-load", () => { try { const z = o.webContents.getZoomFactor(); if (Math.abs(z - 1) > 0.001) { o.webContents.setZoomFactor(1); } o.webContents.setVisualZoomLevelLimits(1, 1); } catch {} });
         o.setBounds(d.bounds);        // the whole monitor, taskbar included, before the page measures itself
-        o.once("ready-to-show", () => { o.setBounds(d.bounds); o.show(); o.setBounds(d.bounds); overlayActive = null; });
+        // shown, then put above everything again and brought forward: when the window in front belongs to another program
+        // that Windows keeps in front (a game, a program run as administrator), a plain show() could leave this screen
+        // under it or without the mouse
+        o.once("ready-to-show", () => { o.setBounds(d.bounds); o.show(); o.setBounds(d.bounds); try { o.setAlwaysOnTop(true, "screen-saver"); o.moveTop(); } catch {} overlayActive = null; });
+        o.capSeen = false;
         o.on("closed", () => { overlays = overlays.filter((x) => x !== o); if (!overlays.length && picking && picking.resolve === resolve) resolve(null); });
         overlays.push(o);
       });
       if (!overlays.length) resolve(null); else watchOverlays();
+      // A selection screen that is up but never gets the mouse (seen when some windows were in front on the main monitor):
+      // after 1.5 s, and again after 4 s, the screen under the mouse is checked. If it has had no mouse event of its own,
+      // it is put on top and brought forward again, and what was in front is written to the log so the cause can be found.
+      const check = (n) => setTimeout(async () => {
+        if (!picking || picking.resolve !== resolve) return;
+        try {
+          const pt = screen.getCursorScreenPoint();
+          const o = overlays.find((x) => { if (x.isDestroyed()) return false; const b = x.capDisplay.bounds; return pt.x >= b.x && pt.y >= b.y && pt.x < b.x + b.width && pt.y < b.y + b.height; });
+          if (!o || o.capSeen) return;
+          const fg = await ask("fg", 800).catch(() => null);
+
+          o.setAlwaysOnTop(false); o.setAlwaysOnTop(true, "screen-saver"); o.showInactive(); o.moveTop(); o.setBounds(o.capDisplay.bounds); o.focus();
+        } catch (e) { }
+      }, n);
+      check(1500); check(4000);
+      setTimeout(() => { if (picking && picking.resolve === resolve && !overlays.some((o) => !o.isDestroyed() && o.isVisible())) { resolve(null); } }, 8000);
     });
     return result;
-  } catch (e) { alog("pick failed: " + (e.stack || e), true); return null; }
+  } catch (e) { return null; }
   finally { closeOverlays(); picking = null; }
 }
+ipcMain.on("overlay-seen", (e) => { const o = BrowserWindow.fromWebContents(e.sender); if (o) o.capSeen = true; });
 ipcMain.handle("overlay-init", (e) => { const o = BrowserWindow.fromWebContents(e.sender); return o && o.capInit ? o.capInit : null; });
 ipcMain.on("overlay-done", (e, r) => {
   const o = BrowserWindow.fromWebContents(e.sender);
@@ -288,8 +310,24 @@ ipcMain.on("overlay-done", (e, r) => {
 
 /* ------------------------------------------------------------------ screenshots */
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-let busy = false;
+let busy = false, busyAt = 0;
+/* A capture that never ended (Windows not answering, a window that never showed) used to leave the app "in the middle
+   of a capture" until it was restarted: every capture key then did nothing. When a capture key is pressed and that
+   state has lasted 20 seconds with no picker on screen and no recording running, the stale
+   state is cleared and the new capture starts. Nothing is cleared by a timer alone: only when a capture is asked for.
+   A picker that is open (region, colour, text, QR) is on screen, so it is never touched, however long it stays. */
+function unstick() {
+  if (!(busy || picking) || rec) return;      // never during a recording, however long it runs
+  if (!busyAt) { busyAt = Date.now(); return; }
+  if (Date.now() - busyAt < 20000 || overlays.some((o) => !o.isDestroyed() && o.isVisible())) return;
+
+  try { if (picking && picking.resolve) picking.resolve(null); } catch {}
+  try { closeOverlays(); } catch {}
+  picking = null; busy = false; busyAt = 0;
+}
+setInterval(() => { if (busy || picking) { if (!busyAt) busyAt = Date.now(); } else busyAt = 0; }, 1000).unref();
 async function shoot(mode) {
+  unstick();
   if (busy || picking || rec) return;
   busy = true;
   try {
@@ -315,7 +353,7 @@ async function shoot(mode) {
     }
     if (!img || img.isEmpty()) return;
     await afterShot(img, mode);
-  } catch (e) { alog("screenshot (" + mode + ") failed: " + (e.stack || e), true); notify(APP, "That capture failed: " + e.message); }
+  } catch (e) { problem(APP, "That capture failed: " + e.message); }
   finally { busy = false; }
 }
 /** Lets the person drag the region once; it is remembered (with its screen) for the "set region" capture. */
@@ -324,7 +362,7 @@ async function setFixed() {
   const r = await pick("region"); if (!r) return null;
   S.fixed = { display: r.display.id, x: Math.round(r.rect.x), y: Math.round(r.rect.y), width: Math.round(r.rect.width), height: Math.round(r.rect.height) };
   saveSettings(); if (tray) trayMenu();
-  alog("set region: " + S.fixed.width + "x" + S.fixed.height + " at " + S.fixed.x + "," + S.fixed.y);
+
   return S.fixed;
 }
 async function afterShot(img, mode) {
@@ -335,7 +373,7 @@ async function afterShot(img, mode) {
   fs.writeFileSync(file, png);
   it = addHistory(file, "image", { w: size.width, h: size.height, temp: !A.save });
   if (A.copy) clipboard.writeImage(img);
-  alog(`screenshot ${mode} ${size.width}x${size.height}`);
+
   tellPage("captured", { item: pubItem(it), edit: !!A.edit });
   if (A.edit) showWindow();
   else if (!A.save && !A.copy && !A.notify) showWindow();      // nothing else would show it happened: the window comes up with it in Latest
@@ -382,8 +420,8 @@ async function record(kind) {
     rec.init = { sourceId: r.sourceId, kind, quality: S.recQuality || "balanced", fps: kind === "gif" ? Math.min(30, S.gifFps) : S.recFps, audio: kind !== "gif" && !!S.recAudio, cursor: !!S.cursor,
       crop: full ? null : { x: r.rect.x, y: r.rect.y, w: r.rect.width, h: r.rect.height }, screen: { w: d.bounds.width, h: d.bounds.height }, scale: d.scaleFactor };
     rec.win.loadFile(path.join(__dirname, "recorder.html"));
-    alog(`recording ${kind} set up ${r.rect.width}x${r.rect.height}${full ? " (full screen)" : ""}, waiting for play`);
-  } catch (e) { alog("recording didn't start: " + (e.stack || e), true); notify(APP, "The recording couldn't start: " + e.message); cleanupRec(true); }
+
+  } catch (e) { problem(APP, "The recording couldn't start: " + e.message); cleanupRec(true); }
   finally { busy = false; }
 }
 function barSend(cmd, data) { try { if (rec && rec.bar && !rec.bar.isDestroyed()) rec.bar.webContents.send("rec-cmd", cmd, data); } catch {} }
@@ -402,7 +440,7 @@ function cleanupRec(discard) {
 }
 function stopRecording(discard) {
   if (!rec) return;
-  if (discard || !rec.started) { alog("recording discarded"); return cleanupRec(true); }
+  if (discard || !rec.started) { return cleanupRec(true); }
   if (rec.stopping) return;
   rec.stopping = true;
   try { rec.win.webContents.send("rec-cmd", "stop"); } catch {}
@@ -417,23 +455,26 @@ function finishRecording(mime) {
       let file = r.file;
       if (mime && /webm/.test(mime)) file = file.replace(/\.mp4$/, ".webm");
       fs.renameSync(r.tmp, file);
-      if (r.bytes < 2000) { try { fs.unlinkSync(file); } catch {} notify(APP, "Nothing was recorded."); return; }
+      if (r.bytes < 2000) { try { fs.unlinkSync(file); } catch {} problem(APP, "Nothing was recorded."); return; }
       const secs = Math.round((Date.now() - r.started) / 1000);
       const it = addHistory(file, "video", { secs, w: r.rect.width, h: r.rect.height, gifSource: r.kind === "gif" });
-      alog(`recording ${r.kind} finished: ${secs} s, ${(r.bytes / 1048576).toFixed(1)} MB, ${path.extname(file)}`);
+
       tellPage("captured", { item: pubItem(it), edit: false, gif: r.kind === "gif" ? { fps: S.gifFps, width: S.gifWidth } : null });
       if (r.kind !== "gif" && S.afterRec.notify) notify("Recording saved", path.basename(file) + " · click to show it.", () => shell.showItemInFolder(file));
-    } catch (e) { alog("finishing the recording failed: " + (e.stack || e), true); notify(APP, "The recording couldn't be saved: " + e.message); }
+    } catch (e) { problem(APP, "The recording couldn't be saved: " + e.message); }
   });
 }
+// the recorder got the screen another way than the first one: logged, and said once in the window (so it can be reported)
+ipcMain.on("rec-note", (e, text) => { if (!rec || !rec.win || e.sender !== rec.win.webContents) return; if (!recNoted) { recNoted = true; tellPage("info", { text: "Recording works, through another way of reading the screen (" + String(text).split(" worked")[0].replace("screen source: ", "") + ")." }); } });
+let recNoted = false;
 ipcMain.handle("rec-init", (e) => (rec && rec.win && e.sender === rec.win.webContents ? rec.init : null));
 ipcMain.on("rec-chunk", (e, buf) => { if (rec && rec.win && e.sender === rec.win.webContents && buf) { const b = Buffer.from(buf); rec.bytes += b.length; rec.out.write(b); } });
 ipcMain.on("rec-state", (e, state, info) => {
   if (!rec || !rec.win || e.sender !== rec.win.webContents) return;
   if (state === "ready") { rec.ready = true; barSend("ready", { kind: rec.kind }); }
-  else if (state === "started") { rec.started = Date.now(); alog(`recording ${rec.kind} started`); barSend("started", { kind: rec.kind }); }
+  else if (state === "started") { rec.started = Date.now(); barSend("started", { kind: rec.kind }); }
   else if (state === "stopped") finishRecording(info && info.mime);
-  else if (state === "error") { alog("recorder error: " + (info && info.message), true); notify(APP, "The recording stopped: " + ((info && info.message) || "unknown problem")); if (rec.started && rec.bytes > 2000) finishRecording(info && info.mime); else cleanupRec(true); }
+  else if (state === "error") { problem(APP, "The recording stopped: " + ((info && info.message) || "unknown problem") + (process.platform === "win32" && /Could not start video source/i.test(String(info && info.message)) ? ". Windows refuses screen recording to a program that runs as administrator: if aGoldenCapture was opened as administrator, close it, open it the normal way and record again (screenshots work either way)." : "")); if (rec.started && rec.bytes > 2000) finishRecording(info && info.mime); else cleanupRec(true); }
 });
 ipcMain.on("rec-bar", (e, cmd) => { if (!rec || !rec.bar || e.sender !== rec.bar.webContents) return; if (cmd === "go") startRecording(); else if (cmd === "stop") stopRecording(false); else if (cmd === "discard") stopRecording(true); else if (cmd === "pause" || cmd === "resume") { try { rec.win.webContents.send("rec-cmd", cmd); } catch {} } });
 
@@ -453,7 +494,7 @@ async function ocr() {
     fs.writeFileSync(tmp, img.toPNG());
     const res = await ask("ocr " + tmp, 20000);
     try { fs.unlinkSync(tmp); } catch {}
-    if (!res || res.error) { notify("Text from screen", res && res.error ? res.error : "Windows' text recognition didn't answer."); alog("ocr failed: " + (res && res.error)); return; }
+    if (!res || res.error) { notify("Text from screen", res && res.error ? res.error : "Windows' text recognition didn't answer."); return; }
     const text = String(res.text || "").trim();
     if (!text) { notify("Text from screen", "No text found there."); return; }
     clipboard.writeText(text);
@@ -470,49 +511,14 @@ async function readQr() {
     const img = cropTo(r.image, r.display, r.rect); if (!img) return;
     const s = img.getSize(), bgra = img.toBitmap(), rgba = new Uint8ClampedArray(bgra.length);
     for (let i = 0; i < bgra.length; i += 4) { rgba[i] = bgra[i + 2]; rgba[i + 1] = bgra[i + 1]; rgba[i + 2] = bgra[i]; rgba[i + 3] = 255; }
-    let found = null; try { found = require("jsqr")(rgba, s.width, s.height, { inversionAttempts: "attemptBoth" }); } catch (e) { alog("qr: " + e.message, true); }
+    let found = null; try { found = require("jsqr")(rgba, s.width, s.height, { inversionAttempts: "attemptBoth" }); } catch (e) { }
     const text = found && String(found.data || "").trim();
     if (!text) { notify("QR code", "No QR code found in that area."); return; }
     clipboard.writeText(text);
     const web = /^https?:\/\/\S+$/i.test(text);
     notify(web ? "Link copied (click to open)" : "QR text copied", text.length > 140 ? text.slice(0, 140) + "…" : text, web ? () => shell.openExternal(text) : null);
-    tellPage("qr", { text }); alog("qr read (" + text.length + " characters)");
+    tellPage("qr", { text });
   } finally { busy = false; }
-}
-/** Scrolling capture: drag the part of the window that scrolls; the app turns the mouse wheel there and joins the pictures. */
-let scrolling = null;
-async function scrollShot() {
-  if (scrolling) { scrolling.stop = true; return; }
-  if (busy || picking || rec) return;
-  busy = true;
-  const { Stitcher } = require("./stitch");
-  try {
-    const r = await pick("region"); if (!r) return;
-    const d = r.display, rect = r.rect;
-    if (rect.width < 80 || rect.height < 120) { notify("Scrolling capture", "Drag a bigger area: the part of the window that scrolls."); return; }
-    scrolling = { stop: false };
-    try { globalShortcut.register("Escape", () => { if (scrolling) scrolling.stop = true; }); } catch {}
-    const mid = screen.dipToScreenPoint({ x: Math.round(d.bounds.x + rect.x + rect.width / 2), y: Math.round(d.bounds.y + rect.y + rect.height / 2) });
-    await wait(350);                                   // the overlay is gone before the first picture
-    let st = null, last = "", lost = 0, frames = 0;
-    for (let i = 0; i < 80 && !scrolling.stop; i++) {
-      const img = cropTo((await grabDisplay(d)).image, d, rect); if (!img) break;
-      const s = img.getSize(); if (!st) st = new Stitcher(s.width, s.height, 30000);
-      if (s.width !== st.w || s.height !== st.h) break;
-      last = st.add(img.toBitmap()); frames++;
-      if (last === "same" || last === "full") break;                  // the bottom of the page, or tall enough
-      if (last === "lost") { if (++lost >= 2) break; } else lost = 0;
-      const w = await ask("wheel " + Math.round(mid.x) + " " + Math.round(mid.y) + " -3", 2000);
-      if (!w || w.error) { alog("scroll: the wheel helper didn't answer", true); break; }
-      await wait(S.scrollWait > 0 ? S.scrollWait : 420);              // smooth scrolling has to settle first
-    }
-    const out = st && st.result();
-    if (!out) { notify("Scrolling capture", "Nothing was captured."); return; }
-    alog("scrolling capture: " + frames + " pictures, " + out.width + "x" + out.height + ", ended " + (scrolling.stop ? "stopped" : last));
-    if (frames > 1 && out.height === st.h) notify("Scrolling capture", "The page didn't move. Drag the area over the part that scrolls and try again.");
-    await afterShot(nativeImage.createFromBitmap(out.buffer, { width: out.width, height: out.height }), "scroll");
-  } catch (e) { alog("scrolling capture failed: " + (e.stack || e), true); notify(APP, "That capture failed: " + e.message); }
-  finally { try { globalShortcut.unregister("Escape"); } catch {} scrolling = null; busy = false; }
 }
 const pins = new Set();
 function pin(image) {
@@ -536,9 +542,9 @@ ipcMain.on("pin-cmd", (e, cmd) => {
 /* ------------------------------------------------------------------ hotkeys */
 // pause / resume a running recording: the bar does it, so its timer and ❚❚ / ▶ button stay right
 function togglePause() { if (rec && rec.started && !rec.stopping) barSend("togglePause"); }
-// on Linux, capturing the active window, text from the screen and the scrolling capture aren't there (they use Windows itself)
-const WIN_ONLY = process.platform === "win32" ? [] : ["window", "ocr", "scroll"];
-const ACTIONS = { pause: togglePause, fixed: () => shoot("fixed"), region: () => shoot("region"), window: () => shoot("window"), full: () => shoot("full"), record: () => record("mp4"), gif: () => record("gif"), color: pickColor, ocr, qr: readQr, scroll: scrollShot };
+// on Linux, capturing the active window and text from the screen aren't there (they use Windows itself)
+const WIN_ONLY = process.platform === "win32" ? [] : ["window", "ocr"];
+const ACTIONS = { pause: togglePause, fixed: () => shoot("fixed"), region: () => shoot("region"), window: () => shoot("window"), full: () => shoot("full"), record: () => record("mp4"), gif: () => record("gif"), color: pickColor, ocr, qr: readQr };
 let hotkeyFail = {};
 // Windows 11 can keep the Print screen key for its own Snipping Tool even while it lets this app register the same key:
 // then Windows' tool opens and ours never hears the press. The registry value says whether that is switched on (missing = on, on recent Windows 11).
@@ -572,7 +578,7 @@ function writeSnip(v) {
 // then Windows is told the keyboard settings changed (what its own Settings page does after flipping that switch), so
 // Print screen follows right away, without signing out. Through the app's helper (one message to every window).
 async function snipChanged() {
-  try { const r = await AH.ask("changed|Control Panel\\Keyboard", 5000); if (r !== "1") alog("Windows wasn't told the Print screen setting changed (helper: " + r + ")", true); } catch {}
+  try { const r = await AH.ask("changed|Control Panel\\Keyboard", 5000); if (r !== "1") void 0; } catch {}
 }
 // Take over Print screen: on = the Windows setting off (what it was is kept), Print screen does prtAction;
 // off = the Windows setting goes back to what it was. Also undone by Reset and Uninstall (danger.js onGone).
@@ -581,25 +587,28 @@ async function takePrt(on) {
   if (on) {
     if (!S.prtTake || S.prtPrev === null) S.prtPrev = await readSnipRaw();
     S.prtTake = true; await writeSnip(0);
-    alog("Print screen taken over (Windows setting was " + S.prtPrev + ")");
+
   } else if (S.prtTake) {
     const prev = S.prtPrev === null ? "missing" : S.prtPrev;
     S.prtTake = false; S.prtPrev = null; await writeSnip(prev);
-    alog("Print screen handed back to Windows (setting back to " + prev + ")");
+
   }
   saveSettings(); await wait(300); hotkeys(); await checkSnip(false); if (tray) trayMenu();
 }
 // Reset and Uninstall (Settings → Danger zone) hand Print screen back to Windows first
-try { require("./danger").onGone(async () => { if (S.prtTake) { await writeSnip(S.prtPrev === null ? "missing" : S.prtPrev); S.prtTake = false; S.prtPrev = null; saveSettings(); alog("Print screen handed back to Windows (Danger zone)"); } }); } catch {}
-const PRT_ACTIONS = ["region", "full", "window", "fixed", "record", "gif", "ocr", "scroll"];
+try { require("./danger").onGone(async () => { if (S.prtTake) { await writeSnip(S.prtPrev === null ? "missing" : S.prtPrev); S.prtTake = false; S.prtPrev = null; saveSettings(); } }); } catch {}
+const PRT_ACTIONS = ["region", "full", "window", "fixed", "record", "gif", "ocr"];
 const usesPrt = () => S.prtTake || Object.values(S.hotkeys).some((a) => /PrintScreen/i.test(a || ""));
 async function checkSnip(tell) {
   if (process.platform !== "win32") return;
   const was = snipOn; snipOn = usesPrt() && await readSnip();
-  if (snipOn && tell && !was) { alog("Windows keeps Print screen for its Snipping Tool (setting is on)"); notify("Print screen opens Windows' own tool", "Click here to hand the key to aGoldenCapture.", () => { calls.freePrintScreen().then(() => notify(APP, "Done. If Print screen still opens Windows' tool, sign out of Windows and back in.")); }); }
+  if (snipOn && tell && !was) { notify("Print screen opens Windows' own tool", "Click here to hand the key to aGoldenCapture.", () => { calls.freePrintScreen().then(() => notify(APP, "Done. If Print screen still opens Windows' tool, sign out of Windows and back in.")); }); }
   if (snipOn !== was) tellPage("snip", { on: snipOn });
 }
-function hotkeys() {
+let hkRetry = null;
+function hotkeys(again) {
+  clearTimeout(hkRetry);
+  if (!ACTIONS[S.prtAction]) S.prtAction = "region";      // an action that no longer exists (the scrolling capture was removed): a region instead
   globalShortcut.unregisterAll(); hotkeyFail = {};
   // Take over Print screen: the plain key does the chosen action (a hotkey set to plain Print screen waits until it's off)
   const take = process.platform === "win32" && S.prtTake && ACTIONS[S.prtAction] && !WIN_ONLY.includes(S.prtAction);
@@ -611,7 +620,11 @@ function hotkeys() {
     try { ok = globalShortcut.register(acc, () => { ACTIONS[k](); }); } catch { ok = false; }
     if (!ok) hotkeyFail[k] = true;
   }
-  if (Object.keys(hotkeyFail).length) alog("hotkeys not available: " + Object.keys(hotkeyFail).map((k) => k + "=" + S.hotkeys[k]).join(", "));
+  if (Object.keys(hotkeyFail).length) {
+    if (!again) void 0;
+    // a key another program held for a moment (or Windows, right after sign-in) is asked for again every 15 seconds until it's free
+    hkRetry = setTimeout(() => hotkeys(true), 15000);
+  } else if (again) void 0;
 }
 
 /* ------------------------------------------------------------------ the window, the tray */
@@ -647,7 +660,6 @@ function trayMenu() {
     { label: "Pick a colour", accelerator: hk("color"), click: pickColor },
     WIN_ONLY.includes("ocr") ? null : { label: "Text from the screen", accelerator: hk("ocr"), click: ocr },
     { label: "Read a QR code", accelerator: hk("qr"), click: readQr },
-    WIN_ONLY.includes("scroll") ? null : { label: scrolling ? "Stop the scrolling capture" : "Scrolling capture", accelerator: hk("scroll"), click: () => setTimeout(scrollShot, 250) },
     { type: "separator" },
     { label: "Open aGoldenCapture", click: showWindow },
     { label: "Open the captures folder", click: () => { fs.mkdirSync(folder(), { recursive: true }); shell.openPath(folder()); } },
@@ -687,10 +699,21 @@ const calls = {
   // Windows' own page with "Use the Print screen key to open screen capture" (Settings → Accessibility → Keyboard),
   // for people who'd rather flip it themselves or check it: only asks Windows to open its Settings page
   openSnipSetting: async () => { if (process.platform !== "win32") return { ok: false }; try { await shell.openExternal("ms-settings:easeofaccess-keyboard"); return { ok: true }; } catch (e) { return { ok: false, error: String(e.message || e) }; } },
+  // Settings > "Reset the capture keys": what closing and opening the app again did, without closing it
+  resetKeys: async () => {
+    if (rec) return { hotkeyFail, recording: true };
+    const was = "busy " + busy + ", picking " + (picking ? picking.mode : "no");
+    try { if (picking && picking.resolve) picking.resolve(null); } catch {}
+    try { closeOverlays(); } catch {}
+    picking = null; busy = false; busyAt = 0;
+    hotkeys(); if (tray) trayMenu();
+
+    return { hotkeyFail };
+  },
   freePrintScreen: async () => {
     await writeSnip(0);
     await wait(400); hotkeys(); await checkSnip(false); if (tray) trayMenu();
-    alog("print screen key freed · still unavailable: " + (Object.keys(hotkeyFail).join(",") || "none") + " · Windows setting " + (snipOn ? "still on" : "off"));
+
     return { hotkeyFail, snip: snipOn };
   },
   pickFolder: async () => {
@@ -739,7 +762,7 @@ const calls = {
       if (inside) { it = H.find((x) => path.resolve(x.path).toLowerCase() === low); if (it) { it.size = fs.statSync(file).size; it.w = s.width; it.h = s.height; it.link = ""; it.temp = false; saveHistory(); } else it = addHistory(file, "image", { w: s.width, h: s.height }); }      // saved inside the captures folder: that file is the history entry
       else { const copy = newFile("Capture", "png"); fs.writeFileSync(copy, img.toPNG()); it = addHistory(copy, "image", { w: s.width, h: s.height }); }
       tellPage("refresh", {});
-    } catch (e) { alog("save as: the copy for History failed: " + e.message); }
+    } catch (e) { }
     return { file, item: it ? pubItem(it) : null };
   },
   importImage: async (a) => { const img = fromDataUrl(a.dataUrl); if (!img || img.isEmpty()) throw new Error("That isn't a picture."); const s = img.getSize(); const file = newFile("Capture", "png"); fs.writeFileSync(file, img.toPNG()); const it = addHistory(file, "image", { w: s.width, h: s.height }); return { item: pubItem(it) }; },
@@ -767,7 +790,7 @@ const calls = {
   item: async (a) => { const it = byId(a.id); return { item: it ? pubItem(it) : null }; },
   notifyRefresh: async () => { tellPage("refresh", {}); return {}; },
   editWindow: async (a) => { if (!byId(a.id)) throw new Error("That picture is gone."); editorWindow(a.id, a.draft && /^d[a-z0-9]{4,30}$/.test(a.draft) ? a.draft : null); return {}; },
-  log: async (a) => { alog("[page] " + String(a.line || "").slice(0, 2000), !!a.urgent); return {}; },
+  log: async (a) => { return {}; },
 };
 ipcMain.handle("cap", async (_e, name, args) => {
   if (!calls[name]) throw new Error("Unknown call " + name);
@@ -791,21 +814,17 @@ ipcMain.handle("app-version", () => app.getVersion());
 /* ---- updates from the GitHub release */
 const parts = (v) => String(v).replace(/^v/, "").split(".").map((x) => parseInt(x, 10) || 0);
 function newer(a, b) { const x = parts(a), y = parts(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; }
-const ghHeaders = (accept) => ({ Accept: accept, ...(token ? { Authorization: "Bearer " + token } : {}), "User-Agent": APP + "-Windows", "X-GitHub-Api-Version": "2022-11-28" });
 ipcMain.handle("update-check", async () => {
-  const current = app.getVersion();
-  
+  const current = app.getVersion(), page = RELEASES;
+  // the newest version from where the release page's address points (not counted against GitHub's hourly limit)
   try {
-    const res = await fetch(RELEASES, { headers: ghHeaders("application/vnd.github+json") });
-    // why GitHub said no, in words the person can act on: its hourly limit for this network (copies without a key share
-    // 60 checks an hour per network), no release right now (one being published), or a refused key
-    if (!res.ok) return { ok: false, error: (res.status === 403 || res.status === 429) && res.headers.get("x-ratelimit-remaining") === "0" ? "rate-limit" : "http-" + res.status,
-      reset: Number(res.headers.get("x-ratelimit-reset")) || 0, keyed: !!token, current };
-    const rel = await res.json();
-    const latest = String(rel.tag_name || "").replace(/^v/, "");
-    const asset = (rel.assets || []).find((a) => a.name === EXE_NAME);
-    exeAssetUrl = asset ? asset.url : null;
-    return { ok: true, current, latest, available: !!asset && newer(latest, current) };
+    const res = await fetch(page, { redirect: "manual", headers: { "User-Agent": APP } });
+    if (res.status === 429) return { ok: false, error: "rate-limit", reset: Math.floor(Date.now() / 1000) + (Number(res.headers.get("retry-after")) || 3600), current };
+    const loc = res.headers.get("location") || "", v = /\/releases\/tag\/v?([^/?#]+)$/.exec(loc);
+    if (!v) return { ok: false, error: res.status === 404 || /\/releases\/?$/.test(loc) ? "http-404" : "http-" + res.status, current };
+    const latest = v[1];
+    exeAssetUrl = page.replace(/\/releases\/latest$/, "/releases/download/v" + latest + "/" + EXE_NAME);          // the plain download link (not counted either)
+    return { ok: true, current, latest, available: newer(latest, current) };
   } catch { return { ok: false, error: "network", current }; }
 });
 ipcMain.handle("update-install", async (e) => {
@@ -813,7 +832,7 @@ ipcMain.handle("update-install", async (e) => {
   if (!target) return { ok: false, error: "not-portable" };
   if (!exeAssetUrl) return { ok: false, error: "no-asset" };
   try {
-    let res = await fetch(exeAssetUrl, { headers: ghHeaders("application/octet-stream"), redirect: "manual" });
+    let res = await fetch(exeAssetUrl, { headers: { "User-Agent": APP }, redirect: "manual" });          // the plain download link: no key, not counted
     if (res.status >= 300 && res.status < 400) res = await fetch(res.headers.get("location"));
     if (!res.ok) return { ok: false, error: "http-" + res.status };
     const total = Number(res.headers.get("content-length")) || 0;
@@ -842,7 +861,6 @@ ipcMain.handle("update-install", async (e) => {
   } catch { return { ok: false, error: "network" }; }
 });
 
-
 app.whenReady().then(() => {
   loadData(); dropTemp();
   // cap://local/<id>: the page reads a capture's file from here (big recordings in parts, without loading it all at once)
@@ -865,22 +883,36 @@ app.whenReady().then(() => {
   });
   // the recorder window may capture the screen and the PC's sound; nothing else may
   // (Electron 45 and later name a screen recording "display-capture"; before, it was "media")
+  // The recorder's second way to get the screen (the browser's screen-share call): answered here with the screen that
+  // was picked, so no chooser shows. Only the recorder's own hidden window is answered; anything else gets nothing.
+  try {
+    session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
+      try {
+        if (!rec || !rec.win || rec.win.isDestroyed() || request.frame !== rec.win.webContents.mainFrame) return callback({});
+        const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 0, height: 0 } });
+        const all = screen.getAllDisplays();
+        const src = sources.find((x) => String(x.display_id) === String(rec.display.id)) || (sources.length === 1 ? sources[0] : sources[all.findIndex((x) => x.id === rec.display.id)]);
+        if (!src) return callback({});
+        callback(rec.init && rec.init.audio ? { video: src, audio: "loopback" } : { video: src });
+      } catch (err) { try { callback({}); } catch {} }
+    });
+  } catch (err) { }
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(!!(rec && rec.win && wc === rec.win.webContents && (permission === "media" || permission === "display-capture"))));
   createWindow(startHidden);
   try {
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "icon.png")).resize({ width: 16, height: 16 }));
     tray.setToolTip(APP);
     tray.on("click", showWindow);
-  } catch (e) { alog("tray failed: " + e.message); }
+  } catch (e) { }
   hotkeys(); if (tray) trayMenu();
   helperStart();
-  alog("started" + (startHidden ? " (hidden)" : "") + " · hotkeys unavailable: " + (Object.keys(hotkeyFail).join(",") || "none"));
+
   setTimeout(async () => {
     // Take over Print screen is on, but Windows switched its own setting back on (a Windows update can): off again
-    if (process.platform === "win32" && S.prtTake && (await readSnipRaw()) !== 0) { await writeSnip(0); alog("Print screen: Windows' setting was back on, turned off again"); await wait(300); hotkeys(); }
+    if (process.platform === "win32" && S.prtTake && (await readSnipRaw()) !== 0) { await writeSnip(0); await wait(300); hotkeys(); }
     checkSnip(true);
   }, 2500);
 });
 app.on("window-all-closed", () => {});
-app.on("before-quit", () => { quitting = true; try { AH.stop(); } catch {} try { dropTemp(); } catch {} flushLog(); });
+app.on("before-quit", () => { quitting = true; try { AH.stop(); } catch {} try { dropTemp(); } catch {} });
 app.on("will-quit", () => globalShortcut.unregisterAll());

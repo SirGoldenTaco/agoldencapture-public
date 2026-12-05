@@ -248,7 +248,7 @@ html[data-agtheme=light] ::-webkit-scrollbar-thumb{background:#c3c8cf}
 </head>
 <body class="wide">
 <div id="upd"></div>
-<h1><span>a<b>Golden</b>Capture</span><span class="who" id="who"></span></h1>
+<h1><span>a<b>Golden</b>Capture</span></h1>
 
 <div class="tabs" id="tabs">
   <button type="button" data-tab="cap" class="on">Capture</button>
@@ -319,12 +319,16 @@ html[data-agtheme=light] ::-webkit-scrollbar-thumb{background:#c3c8cf}
       </div>
       <div class="hint" id="keysHint" style="margin:4px 0 10px">Click a box, then press the keys. Backspace clears it. They work anywhere in Windows while aGoldenCapture runs in the tray.</div>
       <div class="keys" id="keys"></div>
+      <div class="row" id="keysFixRow" style="margin-top:10px;align-items:center;gap:10px;flex-wrap:wrap">
+        <button type="button" class="ghost small" id="keysFix">Reset the capture keys</button>
+        <span class="hint" style="flex:1;min-width:220px;margin:0">A key does nothing any more? This stops a capture that got stuck (not a recording in progress) and takes the keys again, without closing aGoldenCapture. Nothing is saved or sent.</span>
+      </div>
     </div>
     <div class="card">
       <b>Files</b>
       <div class="row" style="margin-top:8px"><span class="kv" id="sFolder" style="flex:1;overflow-wrap:anywhere"></span><button type="button" class="ghost small" id="sPick">Change…</button><button type="button" class="ghost small" id="sOpen">Open</button><button type="button" class="ghost small" id="sDefault" hidden title="Back to C:\Users\<you>\aGolden\aGoldenCapture\Files (asks whether to move what's in the folder you picked)">Use the default</button></div>
       <div id="sortDesk"></div>
-      <label class="toggle"><input type="checkbox" data-k="startup"> <span id="startLbl">Start with Windows (in the tray)</span></label>
+      <label class="toggle" data-ag-win-row><input type="checkbox" data-k="startup"> <span id="startLbl">Start with Windows (in the tray)</span></label>
     </div>
   </div>
   <div id="setLocal">
@@ -765,7 +769,6 @@ html[data-agtheme=light] ::-webkit-scrollbar-thumb{background:#c3c8cf}
       for (var i = 0; i < box.children.length; i++) {
         var c = box.children[i];
         if (c.id === "ag-setup-card" || c.hasAttribute("data-ag-nosetup") || c.tagName === "SCRIPT" || c.tagName === "STYLE" || !shown(c)) continue;
-        if (c.id === "signin" || /(^|\s)signin(\s|$)/.test(c.className || "")) continue;
         var isCard = /(^|\s)card(\s|$)/.test(c.className || "") || c.tagName === "SECTION" || c.tagName === "FIELDSET";
         if (!isHead(c) && /^(DIV|SECTION)$/.test(c.tagName) && c.querySelector(":scope > .card")) { flush(); walk(c); continue; }      // a box that holds cards (the Updates card inside another one: its own screen)
         if (isCard) {
@@ -1027,7 +1030,7 @@ html[data-agtheme=light] ::-webkit-scrollbar-thumb{background:#c3c8cf}
     AGB.order(root);      // above the Danger zone and Updates
   }
   /* apps that only draw Settings when it's opened: its tab is opened for the setup, and the screen the app was on comes
-     back after (an app that needs signing in first: the setup waits until Settings is there) */
+     back after */
   var cameFrom = null, triedNav = false;
   function settingsNav() {
     var all = document.querySelectorAll("[data-tab],[data-view],[data-page],nav button,nav a,#tabs>*,#nav>*,.tabs>*,[role=tab]");
@@ -1311,7 +1314,7 @@ html[data-agtheme=light] ::-webkit-scrollbar-thumb{background:#c3c8cf}
       var N = g("NATIVE"), U = g("updUI");
       if (!N.kind) return FR ? "Les mises à jour passent par l'app Windows ou Android." : "Updates come through the Windows or Android app.";
       var r = (await N.checkUpdate()) || { ok: false };
-      if (!r.ok) return T.fail + (r.error === "no-token" ? "update checks aren't set up in this build." : "couldn't reach GitHub.");
+      if (!r.ok) return T.fail + "couldn't reach GitHub.";
       U.latest = r.latest; U.info = r.info || null; U.current = r.current; U.availNow = true;
       await g("installUpdate")(); return U.txt ? U.txt.textContent : "";
     }
@@ -1470,10 +1473,19 @@ html[data-agtheme=light] ::-webkit-scrollbar-thumb{background:#c3c8cf}
     ".ag-secroot>.ag-seccard{display:block;box-sizing:border-box;border:1px solid;border-radius:12px;background:var(--card,var(--panel,#111318));padding:16px 18px;margin:14px 0}" +
     // the whole of Settings sits in one panel titled "Settings", its cards set apart by a gap
     ".ag-secroot.ag-secpanel{border:1px solid var(--line,#2c3038)!important;border-radius:14px!important;padding:22px 22px 6px!important;background:rgba(127,127,127,.05);box-sizing:border-box}" +
-    ".ag-secroot .ag-sectitle{font-size:26px!important;font-weight:800!important;color:var(--gold,#e3b341)!important;margin:0 0 20px!important;padding:0!important;line-height:1.2;text-transform:none;letter-spacing:0}" +
+    ".ag-secroot .ag-sectitle{font-family:inherit!important;font-size:26px!important;font-weight:800!important;color:var(--gold,#e3b341)!important;margin:0 0 20px!important;padding:0!important;line-height:1.2;text-transform:none;letter-spacing:0}" +
     ".ag-secroot>.card,.ag-secroot>.ag-seccard,.ag-secroot>section,.ag-secroot>div:not(.card):not(.ag-seccard)>.card,.ag-secroot>#ag-danger{margin:0 0 24px!important}" +
     "@media (max-width:560px){.ag-secroot.ag-secpanel{padding:14px 12px 2px!important}.ag-secroot>.card,.ag-secroot>.ag-seccard,.ag-secroot>section,.ag-secroot>div:not(.card):not(.ag-seccard)>.card,.ag-secroot>#ag-danger{margin:0 0 16px!important}}" +
-    "html:not(.ag-sec-off) .ag-sec-folded{display:none!important}.ag-sec-empty{display:none!important}";
+    // the row under the title: search, Expand all, Collapse all
+    ".ag-secroot>.ag-sectools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 20px!important;column-span:all;-webkit-column-span:all}" +
+    ".ag-secroot>.ag-sectools input{flex:1 1 220px;min-width:0;font:inherit;font-size:14px;color:inherit;background:var(--card,var(--panel,#111318));border:1px solid var(--line,#2c3038);border-radius:10px;padding:9px 12px;margin:0;box-sizing:border-box;height:auto;width:auto}" +
+    ".ag-secroot>.ag-sectools input:focus{outline:none;border-color:var(--gold,#e3b341)}" +
+    ".ag-secroot>.ag-sectools button{flex:none;font:inherit;font-size:13.5px;font-weight:600;color:inherit;background:transparent;border:1px solid var(--line,#2c3038);border-radius:10px;padding:9px 13px;margin:0;cursor:pointer;white-space:nowrap;width:auto;min-width:0;height:auto}" +
+    ".ag-secroot>.ag-sectools button:hover{border-color:var(--gold,#e3b341);color:var(--gold,#e3b341)}" +
+    ".ag-secroot>.ag-secnone{column-span:all;-webkit-column-span:all;opacity:.75;margin:0 0 20px}" +
+    "html.ag-sec-off .ag-secroot>.ag-sectools,html.ag-sec-off .ag-secroot>.ag-secnone{display:none!important}" +
+    "html:not(.ag-sec-off) .ag-sec-nomatch{display:none!important}" +
+    "html:not(.ag-sec-off):not(.ag-sec-q) .ag-sec-folded{display:none!important}.ag-sec-empty{display:none!important}";
   var folded = {}; try { folded = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) {}
   var save = function () { try { localStorage.setItem(KEY, JSON.stringify(folded)); } catch (e) {} };
   var keyOf = function (h) { return String(h.getAttribute("data-agen") || h.getAttribute("data-agsec") || h.textContent || "").replace(/\s+/g, " ").trim().toLowerCase(); };
@@ -1495,6 +1507,37 @@ html[data-agtheme=light] ::-webkit-scrollbar-thumb{background:#c3c8cf}
     body(h).forEach(function (b) { b.classList.toggle("ag-sec-folded", f); });
   }
   function toggle(h) { var k = keyOf(h); if (folded[k]) delete folded[k]; else folded[k] = 1; save(); paint(h); }
+  // ---- the row under the title: search the settings, Expand all, Collapse all ----
+  var heads = [], query = "";
+  var UNITS = ":scope>.card,:scope>.ag-seccard,:scope>section,:scope>.box,:scope>div:not(.card):not(.ag-seccard):not(.ag-sectools):not(.ag-secnone)>.card,:scope>#ag-danger";
+  var norm = function (t) { t = String(t || "").toLowerCase(); try { t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); } catch (e) {} return t.replace(/\s+/g, " ").trim(); };
+  function setAll(fold) { heads.forEach(function (h) { var k = keyOf(h); if (!k) return; if (fold) folded[k] = 1; else delete folded[k]; }); save(); heads.forEach(paint); }
+  function filter(r) {
+    var q = norm(query), words = q ? q.split(" ") : [], shown = 0;
+    document.documentElement.classList.toggle("ag-sec-q", !!q);               // while searching, every group that matches is shown open
+    [].forEach.call(r.querySelectorAll(UNITS), function (c) {
+      if (c.classList.contains("ag-sec-empty")) return;
+      var t = q ? norm(c.textContent + " " + [].map.call(c.querySelectorAll("input[placeholder],[title]"), function (e) { return (e.getAttribute("placeholder") || "") + " " + (e.getAttribute("title") || ""); }).join(" ")) : "";
+      var hit = !q || words.every(function (w) { return t.indexOf(w) >= 0; });
+      c.classList.toggle("ag-sec-nomatch", !hit); if (hit && !c.hidden && c.style.display !== "none") shown++;
+    });
+    var none = r.querySelector(":scope>.ag-secnone"); if (none) none.hidden = !(q && !shown);
+  }
+  function tools(r, after) {
+    var t = r.querySelector(":scope>.ag-sectools");
+    if (!t) {
+      t = document.createElement("div"); t.className = "ag-sectools"; t.setAttribute("data-ag-nosetup", "");
+      var inp = document.createElement("input"); inp.type = "search"; inp.id = "ag-secsearch"; inp.placeholder = "Search the settings"; inp.setAttribute("aria-label", "Search the settings"); inp.autocomplete = "off"; inp.spellcheck = false;
+      inp.addEventListener("input", function () { query = inp.value; filter(r); });
+      inp.addEventListener("keydown", function (e) { if (e.key === "Escape" && inp.value) { inp.value = ""; query = ""; filter(r); e.stopPropagation(); } });
+      var ex = document.createElement("button"); ex.type = "button"; ex.textContent = "Expand all"; ex.title = "Opens every group of settings"; ex.onclick = function () { setAll(false); };
+      var co = document.createElement("button"); co.type = "button"; co.textContent = "Collapse all"; co.title = "Folds every group of settings down to its title"; co.onclick = function () { setAll(true); };
+      t.appendChild(inp); t.appendChild(ex); t.appendChild(co);
+      var none = document.createElement("div"); none.className = "ag-secnone"; none.setAttribute("data-ag-nosetup", ""); none.textContent = "No setting has those words."; none.hidden = true;
+      r.insertBefore(none, after ? after.nextSibling : r.firstChild); r.insertBefore(t, none);
+    }
+    return t;
+  }
   var busy = false;
   function run() {
     var r = root(); if (!r) return;
@@ -1511,6 +1554,12 @@ html[data-agtheme=light] ::-webkit-scrollbar-thumb{background:#c3c8cf}
       var tt = r.querySelector(":scope>.ag-sectitle");
       if (!own && !tt) { tt = document.createElement("h2"); tt.className = "ag-sectitle"; tt.setAttribute("data-ag-nosetup", ""); tt.textContent = "Settings"; r.insertBefore(tt, r.firstChild); }
       else if (own && tt) tt.remove();
+      if (!r.hasAttribute("data-ag-nosecpanel")) {
+        // under the title: the shared one, or the app's own (then under the part of the page that holds it)
+        var under = r.querySelector(":scope>.ag-sectitle");
+        if (!under) { under = [].filter.call(r.querySelectorAll(":scope>h1,:scope>h2,:scope>*>h1,:scope>*>h2"), function (c) { return !c.closest(".card,.ag-seccard," + KIT) && !c.hidden && c.style.display !== "none"; })[0] || null; while (under && under.parentNode !== r) under = under.parentNode; }
+        tools(r, under);
+      }
       // the tray switches and the folder lines an app shows without a title of their own get a "Window" card
       var tr = document.getElementById("trayRow");
       if (tr && r.contains(tr) && !tr.closest("#ag-wincard")) {
@@ -1525,6 +1574,9 @@ html[data-agtheme=light] ::-webkit-scrollbar-thumb{background:#c3c8cf}
           r.insertBefore(wc, host.parentNode === r ? host.nextSibling : null);
         }
       }
+      // a line the app marks as a window setting (data-ag-win-row: "Start with Windows" kept in another card, say)
+      // sits with the tray switches, right under them
+      if (tr && r.contains(tr)) [].forEach.call(r.querySelectorAll("[data-ag-win-row]"), function (e) { var card = tr.firstElementChild && tr.firstElementChild.classList.contains("card") ? tr.firstElementChild : null, into = card || tr.parentNode; if (e.parentNode !== into) { emptied.push(e.parentNode); if (card) card.appendChild(e); else into.insertBefore(e, tr.nextSibling); } });
       var hs = [].slice.call(r.querySelectorAll(HEAD)).filter(function (h) { return alone(h) && !h.closest("#ag-danger") && !h.closest(".ag-sec-empty"); });
       // the same group twice (the app's own "Updates" and the Updates card): one group, in the card
       var first = {};
@@ -1570,6 +1622,8 @@ html[data-agtheme=light] ::-webkit-scrollbar-thumb{background:#c3c8cf}
         h.classList.toggle("ag-sec-mid", !!p);
         paint(h);
       });
+      heads = hs.filter(function (h) { return !h.classList.contains("ag-sec-empty"); });
+      if (r.querySelector(":scope>.ag-sectools")) filter(r);
     } finally { setTimeout(function () { busy = false; }, 0); }
   }
   function go() {
@@ -1589,13 +1643,56 @@ html[data-agtheme=light] ::-webkit-scrollbar-thumb{background:#c3c8cf}
 <style id="ag-wide">
 html body{max-width:none!important}
 body>main,body>.wrap,body>.app,body>#app,body>.page,body>.container,main>.wrap{max-width:none!important}
-@media (min-width:1100px){
-  .ag-secroot:not([data-ag-nosecpanel]){column-count:2;column-gap:18px}
-  .ag-secroot:not([data-ag-nosecpanel])>*{break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid}
-  .ag-secroot:not([data-ag-nosecpanel])>.ag-sectitle{column-span:all}
-}
-@media (min-width:1900px){.ag-secroot:not([data-ag-nosecpanel]){column-count:3}}
+#ag-setup-o .ag-sectitle,#ag-setup-o .ag-sectools{display:none!important}
 </style>
+<style id="ag-style">
+/* :where() keeps these weaker than any rule an app wrote for its own boxes */
+:where(input:not([type]),input[type=text],input[type=search],input[type=email],input[type=tel],input[type=url],input[type=password],input[type=number],input[type=date],input[type=time],input[type=datetime-local],textarea,select){
+  background:var(--well,var(--card2,#12141a));color:var(--text,inherit);border:1px solid var(--line,#2c3038);border-radius:10px;padding:10px 12px;font:inherit;outline:none;min-width:0;box-sizing:border-box}
+:where(input:not([type]),input[type=text],input[type=search],input[type=email],input[type=tel],input[type=url],input[type=password],input[type=number],input[type=date],input[type=time],input[type=datetime-local],textarea,select):focus{border-color:var(--gold,#e3b341)}
+:where(input,textarea)::placeholder{color:var(--dim,var(--muted,#8b93a1));opacity:.8}
+input::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.75}
+/* One layout for every page, done by the browser alone (no script places anything): where a page stacks two or more
+   cards, they go in columns, as many as fit (each at least 520 px wide), and in each column the cards sit right under
+   each other, with no row to line up with the column beside it. Nothing folds, so the columns stay as they are.
+   What isn't a card (a title, a search row, a row of tiles) and a card with a video keeps the whole width. A short "nothing here" note (.empty) flows with the cards.
+   :where() gives these rules no weight, so a page's own rule always wins. A page opts out with data-ag-nocols on the
+   element that holds its cards. */
+:where(:not(.card,.ag-seccard,[data-ag-nocols]):has(> :is(.card,.ag-seccard) ~ :is(.card,.ag-seccard))){columns:4 520px;column-gap:12px}
+/* never more columns than cards: two cards share the window in halves, three in thirds (no empty column beside them) */
+:where(:not(.card,.ag-seccard,[data-ag-nocols]):has(> :is(.card,.ag-seccard) ~ :is(.card,.ag-seccard))):not(:has(> :is(.card,.ag-seccard) ~ :is(.card,.ag-seccard) ~ :is(.card,.ag-seccard))){columns:2 520px}
+:where(:not(.card,.ag-seccard,[data-ag-nocols]):has(> :is(.card,.ag-seccard) ~ :is(.card,.ag-seccard))):has(> :is(.card,.ag-seccard) ~ :is(.card,.ag-seccard) ~ :is(.card,.ag-seccard)):not(:has(> :is(.card,.ag-seccard) ~ :is(.card,.ag-seccard) ~ :is(.card,.ag-seccard) ~ :is(.card,.ag-seccard))){columns:3 520px}
+:where(:not(.card,.ag-seccard,[data-ag-nocols]):has(> :is(.card,.ag-seccard) ~ :is(.card,.ag-seccard))) > :is(.card,.ag-seccard,#ag-danger){margin:0 0 12px!important;break-inside:avoid;-webkit-column-break-inside:avoid}
+:where(:not(.card,.ag-seccard,[data-ag-nocols]):has(> :is(.card,.ag-seccard) ~ :is(.card,.ag-seccard))) > :where(:not(.card,.ag-seccard,#ag-danger,.empty)),
+:where(:not(.card,.ag-seccard,[data-ag-nocols]):has(> :is(.card,.ag-seccard) ~ :is(.card,.ag-seccard))) > :where(.card,.ag-seccard):has(video,iframe,[data-ag-size=all]){column-span:all;-webkit-column-span:all}
+/* Nothing folds: a group of settings and a card with a title are always open, without an arrow and without Expand all /
+   Collapse all. Two things stay folded on purpose: the Danger zone and the Language list. (Rows that open for their
+   detail, and piles of dismissed or archived things, are not groups and keep working as they do.) */
+.ag-secroot .ag-sech{cursor:default!important}
+.ag-secroot .ag-sech::after{display:none!important}
+.ag-secroot>.ag-sectools>button{display:none!important}
+details.card>summary{cursor:default;list-style:none}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::marker{content:""}
+</style>
+<script id="ag-nofold">
+/* Nothing folds (see the style above): the groups of Settings and the cards with a title are opened and stay open. */
+(function () {
+  function open() {
+    var f = document.querySelectorAll(".ag-sec-folded"), i; for (i = 0; i < f.length; i++) f[i].classList.remove("ag-sec-folded");
+    var d = document.querySelectorAll("details.card:not([open])"); for (i = 0; i < d.length; i++) d[i].open = true;
+  }
+  function stop(e) { var t = e.target && e.target.closest ? e.target : null; if (!t) return;
+    if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+    if (t.closest("a,button,input,select,textarea,label")) return;
+    var h = t.closest(".ag-secroot .ag-sech"), s = t.closest("details.card>summary");
+    if (h && !h.closest("#ag-danger")) { e.stopPropagation(); if (e.type === "keydown") e.preventDefault(); }
+    else if (s) { e.preventDefault(); } }
+  document.addEventListener("click", stop, true); document.addEventListener("keydown", stop, true);
+  function go() { open(); setInterval(open, 400); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go();
+})();
+</script>
 <!-- aGolden hub bar: a slim bar at the bottom of the app that goes through the other aGolden apps (icon, name, one line)
      with a "Get aGoldenHub" button that opens aGoldenHub's page, and the same in a card in Settings (with the switch that
      shows or hides the bar). Not in aGoldenHub itself. data-agbar="settings" on this script: only the Settings card. -->
@@ -1629,6 +1726,8 @@ body>main,body>.wrap,body>.app,body>#app,body>.page,body>.container,main>.wrap{m
     ".agh-get img{width:18px;height:18px}.agh-get:hover{background:rgba(227,179,65,.26)!important}" +
     "#ag-hb .agh-x{flex:0 0 auto;margin:0!important;padding:4px 6px!important;border:0!important;background:transparent!important;color:var(--dim,#9a9aa0)!important;font-size:15px!important;cursor:pointer;width:auto!important;min-height:0!important}" +
     "html.ag-hb-on body{padding-bottom:44px!important;padding-bottom:calc(44px + env(safe-area-inset-bottom))!important;box-sizing:border-box}" +
+    // never over the start setup (a full-screen page with its own buttons at the bottom): the bar waits until it is closed
+    "html:has(#ag-setup-o) #ag-hb{display:none!important}" +
     "@media (max-width:520px){#ag-hb .agh-more{display:none}.agh-roll span{display:none}}" +
     "@media (max-width:360px){.agh-get .agh-t{display:none}}" +
     "@media (prefers-reduced-motion:reduce){.agh-roll{transition:none}}" +
@@ -1771,6 +1870,104 @@ body>main,body>.wrap,body>.app,body>#app,body>.page,body>.container,main>.wrap{m
       document.body.appendChild(o); go.focus();
     });
   };
+})();
+</script>
+<!-- "Show AI features" (public copies only; added by the public maker, never in your own copies). Settings gets one switch
+     at the top of its AI / Claude group, off at first. While it is off: the rest of that group, every ✨ / Claude button
+     and line in the app are out of sight, every AI setting in that group is turned off, and nothing can reach an AI
+     (requests to api.anthropic.com and to a local AI model are refused). The start setup shows only this switch. -->
+<style id="ag-aiswitch-css">
+  html.ag-ai-off [data-agai-rest], html.ag-ai-off [data-agai-hide] { display: none !important; }
+  #ag-setup-o [data-agai-rest] { display: none !important; }
+  #ag-aiswitch { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line, #2a2f37); margin-bottom: 6px; }
+  #ag-aiswitch .t { flex: 1; min-width: 0; font-weight: 600; } #ag-aiswitch .t small { display: block; font-weight: 400; color: var(--dim, #8b93a1); font-size: 12.5px; margin-top: 2px; }
+  /* the switch: the apps' own switch look (the shared kit's toggle), unless the app has its own label.tg switch (then that is used) */
+  #ag-aiswitch > input[type=checkbox] { -webkit-appearance: none; appearance: none; width: 46px; height: 26px; border-radius: 999px; background: #2c3038; position: relative; margin: 0; cursor: pointer; transition: background .15s; flex: 0 0 auto; }
+  #ag-aiswitch > input[type=checkbox]::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #9aa1ad; transition: transform .15s, background .15s; }
+  #ag-aiswitch > input[type=checkbox]:checked { background: rgba(227,179,65,.35); }
+  #ag-aiswitch > input[type=checkbox]:checked::after { transform: translateX(20px); background: var(--gold, #e3b341); }
+  #ag-aiswitch > input[type=checkbox]:focus-visible { outline: 2px solid var(--gold, #e3b341); outline-offset: 2px; }
+  html[data-agtheme=light] #ag-aiswitch > input[type=checkbox], html.light #ag-aiswitch > input[type=checkbox] { background: #c9ced6; }
+  html[data-agtheme=light] #ag-aiswitch > input[type=checkbox]::after, html.light #ag-aiswitch > input[type=checkbox]::after { background: #fff; box-shadow: 0 1px 2px #0003; }
+  html[data-agtheme=light] #ag-aiswitch > input[type=checkbox]:checked, html.light #ag-aiswitch > input[type=checkbox]:checked { background: rgba(140,100,0,.35); }
+</style>
+<script id="ag-aiswitch-js">
+(function () {
+  var KEY = "ag-ai-show", on = function () { try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; } };
+  var AI_TXT = /(^|\s)(✨|✦)|\bClaude\b|\bOllama\b|\blocal AI\b|\bAI model\b/;
+  var AI_ID = /^(ai[A-Z]|qAi$|edAi$|capAi$|sAi$|aiGo$|aiBadge$|aiBar$|aiNote$|aiKey$|aiModel$)/;
+  function apply() {
+    var shown = on(); document.documentElement.classList.toggle("ag-ai-off", !shown);
+    var b = document.getElementById("ag-aiswitch-box"); if (b) b.checked = shown;
+    if (!shown) mark(document.body);
+    hints(shown);
+  }
+  /* a search box's hint that names AI ("…, or describe it and ask Claude"): while AI is off, the part that names AI goes
+     (the rest of the hint stays); turning it on puts the whole hint back */
+  function hints(shown) {
+    var L = document.querySelectorAll("input[placeholder],textarea[placeholder]");
+    for (var i = 0; i < L.length; i++) {
+      var e = L[i], g = group(); if (g && g.card.contains(e)) continue;
+      var orig = e.getAttribute("data-agai-ph") || e.getAttribute("placeholder") || "";
+      if (!AI_TXT.test(orig)) continue;
+      if (!e.hasAttribute("data-agai-ph")) e.setAttribute("data-agai-ph", orig);
+      if (shown) { e.setAttribute("placeholder", orig); continue; }
+      var keep = orig.split(/,\s*/).filter(function (p) { return !AI_TXT.test(p); }).join(", ");
+      if (keep) e.setAttribute("placeholder", keep); else (e.closest(".sw,.toggle,.ag-row,.qrow") || e).setAttribute("data-agai-hide", "");
+    }
+  }
+  /* the AI group in Settings: the card whose heading says AI or Claude */
+  function group() {
+    var hs = document.querySelectorAll(".sec,h2,h3,.set-h");
+    for (var i = 0; i < hs.length; i++) { var t = hs[i].textContent.replace(/\s+/g, " ").trim(); if (/^(AI|Claude|✨ Claude|AI \(Claude\))$/i.test(t)) return { head: hs[i], card: hs[i].closest(".card,section,fieldset") || hs[i].parentNode }; }
+    // no AI group of its own: the AI rows sit inside another group (e.g. Search): the switch goes above the first one
+    var rows = document.querySelectorAll(".sw,.toggle");
+    for (var k = 0; k < rows.length; k++) if (/\bClaude\b|\blocal AI\b/.test(rows[k].textContent)) return { head: null, first: rows[k], card: rows[k].closest(".card,section,fieldset") || rows[k].parentNode };
+    return null;
+  }
+  /* everything about AI outside that group: buttons, switches and lines that name Claude or carry ✨ */
+  function mark(root) {
+    if (!root || !root.querySelectorAll) return;
+    var g = group(), els = root.querySelectorAll("button,label,a,.sw,.toggle,.row,small,.hint,.kv,option,[id]");
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i]; if (e.closest("#ag-aiswitch,#setRail,nav") || (g && g.card.contains(e)) || e.hasAttribute("data-agai-hide")) continue;
+      var own = e.matches("button,label,a,option") || (e.children.length === 0) || e.matches(".sw,.toggle");
+      if ((e.id && AI_ID.test(e.id)) || (own && AI_TXT.test(e.textContent || "") && (e.textContent || "").length < 400)) {
+        var row = e.closest(".sw,.toggle,.ag-row") || e; row.setAttribute("data-agai-hide", "");
+      }
+    }
+  }
+  function build() {
+    var g = group(); if (!g || document.getElementById("ag-aiswitch")) return;
+    var row = document.createElement("div"); row.id = "ag-aiswitch";
+    row.innerHTML = '<div class="t"><b>Show AI features</b><small>Off: nothing about AI shows anywhere in the app, and nothing is ever sent to an AI. On: the AI settings below appear, each one still off until you turn it on.</small></div><input type="checkbox" id="ag-aiswitch-box" role="switch" aria-label="Show AI features">';
+    // the app's own switch and row look, when it has them
+    if (document.querySelector(".sw label.tg i")) { var inp = row.querySelector("input"), l = document.createElement("label"); l.className = "tg"; inp.parentNode.replaceChild(l, inp); l.appendChild(inp); l.appendChild(document.createElement("i")); }
+    if (document.querySelector(".sw > .t")) row.className = "sw";
+    if (!document.querySelector(".sw .t > b")) { var bt = row.querySelector(".t > b"); if (bt) bt.outerHTML = bt.textContent; }          // title weight as the app's own rows
+    if (g.head) { g.head.insertAdjacentElement("afterend", row); for (var c = row.nextElementSibling; c; c = c.nextElementSibling) c.setAttribute("data-agai-rest", ""); }
+    else {          // only the AI rows of that group are hidden with it
+      g.first.insertAdjacentElement("beforebegin", row);
+      for (var d = row.nextElementSibling; d; d = d.nextElementSibling) if ((d.id && AI_ID.test(d.id)) || d.querySelector("[id^=ai]") || AI_TXT.test(d.textContent || "")) d.setAttribute("data-agai-rest", "");
+    }
+    row.querySelector("input").onchange = function () {
+      try { localStorage.setItem(KEY, this.checked ? "1" : "0"); } catch (e) {}
+      if (!this.checked) {          // off: every AI setting in the group goes off too, so nothing runs by itself
+        var boxes = g.card.querySelectorAll("[data-agai-rest] input[type=checkbox]");
+        for (var i = 0; i < boxes.length; i++) if (boxes[i].checked) boxes[i].click();
+      }
+      apply();
+    };
+    apply();
+  }
+  /* nothing reaches an AI while it is off: Anthropic's address and a local model's (Ollama) are refused here */
+  var AI_URL = /api\.anthropic\.com|:11434\b|\/api\/(chat|generate)\b/;
+  if (window.fetch) { var f0 = window.fetch; window.fetch = function (u, o) { var s = typeof u === "string" ? u : (u && u.url) || ""; if (!on() && AI_URL.test(s)) return Promise.reject(new Error("AI features are off (Settings › AI › Show AI features).")); return f0.apply(this, arguments); }; }
+  function start() {
+    build(); apply();
+    var busy = false; new MutationObserver(function () { if (busy || on()) return; busy = true; requestAnimationFrame(function () { build(); mark(document.body); busy = false; }); }).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
 </script>
 </body>

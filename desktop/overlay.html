@@ -91,7 +91,8 @@
   if (window.overlay.onActive) window.overlay.onActive((on) => { if (!on) away(); });
   // the app also reports where the mouse is, for when Windows doesn't send moves to a screen that isn't in front yet
   if (window.overlay.onPoint) window.overlay.onPoint((x, y) => { if (Date.now() - lastNative > 150 && Date.now() - nudged > 400) move(x, y); });
-  addEventListener("mousemove", (e) => { lastNative = Date.now(); move(e.clientX, e.clientY); });
+  let told = false; const seen = () => { if (!told) { told = true; try { window.overlay.seen(); } catch (e) {} } };      // this screen really gets the mouse (the app checks, and puts it on top again if not)
+  addEventListener("mousemove", (e) => { seen(); lastNative = Date.now(); move(e.clientX, e.clientY); });
   function move(x, y) {
     mx = Math.max(0, Math.min(W - 1, x)); my = Math.max(0, Math.min(H - 1, y));
     if (my < 60) hint.style.opacity = "0"; else hint.style.opacity = "1";
@@ -100,6 +101,7 @@
     draw();
   }
   addEventListener("mousedown", (e) => {
+    seen();
     if (e.button === 2) return finish(null);
     if (e.button !== 0) return;
     if (mode === "color") return finish({ color: colorAt(e.clientX, e.clientY) });

@@ -11,7 +11,7 @@ computer: nothing is uploaded.
 - **Keep aGoldenCapture out of captures** (Settings → Recording, off at first): like OBS, the window stays open but never
   shows up in screenshots or recordings, also not in other apps' captures or screen shares This version turns it off once when it first opens, also if you had it on.
 - **Tools:** pick a colour (copies its code), read a QR code, text from the screen (Windows' own text recognition,
-  Windows only), scrolling capture (Windows only).
+  Windows only).
 - **The editor:** crop, arrows, lines, boxes, circles, pen, highlighter, text, numbered steps, blur and pixelate, with
   layers, undo and redo. Then Save, Save as, Copy, or Pin (keeps it on top of everything).
 - **The video / GIF editor:** cut a recording into parts, remove or reorder them, crop, size, speed, reverse, with or
@@ -20,6 +20,7 @@ computer: nothing is uploaded.
 - **✨ Claude** (optional, off: Settings → Claude, with your own Claude API key): in the editor, copy the text in a
   picture, translate it, explain it, name it, or **Hide personal info** (blurs names, emails, numbers and faces it finds).
   You pay Anthropic for it, per request.
+- **AI stays out of sight until you want it.** Settings → **Show AI features** starts off: until you turn it on, nothing about AI shows anywhere in the app, every AI setting is off, and nothing is ever sent to an AI.
 - **Nothing is switched on at first.** Every switch in Settings starts off, and no hotkey is set: choose yours in
   Settings → Hotkeys (for example `Ctrl+PrintScreen` for a region).
 - **Where a screenshot goes:** with every "After a screenshot" switch off, the app's window comes up and the new
@@ -35,6 +36,11 @@ Uninstall. Each time it changes that setting, Windows is told the keyboard setti
 own Settings page sends, from the app's helper program), so Print screen follows right away; if Windows' tool still
 opens (or doesn't come back), sign out of Windows and back in once. While aGoldenCapture isn't running, Print screen
 does nothing. **Open the Windows setting** under it opens that page of Windows' Settings, to flip or check it yourself.
+**Settings → Hotkeys → Reset the capture keys** is for when a capture key does nothing any more: it stops a capture
+that got stuck (never a recording in progress) and takes the keys again, without closing the app. The app also does
+this by itself: when a capture key is pressed and a capture has been stuck for 20 seconds (no picker on screen, no
+recording), the stuck one is dropped and the new capture starts; a key it couldn't take is
+asked for again every 15 seconds. An open picker or a recording is never cut short by this. Nothing is saved or sent by either.
 On Linux, some desktops (most Wayland ones) don't let apps have hotkeys or capture the screen without asking: use the
 buttons in the app, or the tray icon.
 
@@ -75,16 +81,13 @@ Tools you get with **Get it** are kept in one folder, `%LOCALAPPDATA%\aGolden to
 
 Already have a tool somewhere else? The app also finds it in its usual install folders (newest version first), in the folders of winget, Chocolatey and Scoop, and on your PATH. Or press **Choose a file…** to point at your copy (remembered on this device only; **Forget my choice** undoes it). It never looks in other apps' own folders. If a tool is missing, Record GIF and the editor say which one, instead of failing.
 
-## What works only as administrator
+## Don't run it as administrator
 
-Everything works without administrator rights. As administrator (right-click → Run as administrator, or [aGoldenHub](https://github.com/SirGoldenTaco/agoldenhub-public)'s
-**Run as administrator** switch on its card), aGoldenCapture can also:
-
-- **Scrolling capture** on windows of programs that run as administrator (Windows blocks the scrolling it sends them
-  otherwise).
-- **Sorting captures by program**: a program that runs as administrator gets its full name (otherwise its file name).
-
-Screenshots, recordings and hotkeys work the same either way.
+aGoldenCapture needs no administrator rights, and [aGoldenHub](https://github.com/SirGoldenTaco/agoldenhub-public) no longer offers to open it as administrator. If you open it
+that way yourself (right-click → Run as administrator), **recording a video or a GIF does not work**: Windows refuses
+to hand the screen to the recorder of a program that runs as administrator (a limit of the engine the app is built on;
+screenshots are not affected). The app says so when it happens: close it, open it the normal way, and record again.
+When captures are sorted by program, a program that itself runs as administrator is named by its file name.
 
 ## Install
 
@@ -136,6 +139,8 @@ opens it if you click its notification).
 **Settings → Files → Change…** picks another folder; **Use the default** goes back. When you change it, the app asks whether to move what's already saved: only the captures it saved there (the ones in its History) move; anything else in that folder stays, and if there's nothing of its own, nothing is asked. Settings → **This app's folder** → **Open** shows where the app itself is.
 
 ## What it writes on your computer
+
+While the app runs, it looks about twice a second for two small note files in its own `Settings` folder: `quit.txt`, left by [aGoldenHub](https://github.com/SirGoldenTaco/agoldenhub-public) before it updates, uninstalls or closes the app, or by a second copy of this app when you choose its **Force close** (the open copy then quits the normal way), and `raise.txt`, left by aGoldenHub when you click the app there while it is already open (it comes to the front). The app deletes the note and reads nothing from it; it also deletes a leftover one when it starts. Nothing goes online.
 
 Your captures in C:\Users\<you>\aGolden\aGoldenCapture\Files (Linux: ~/aGolden/aGoldenCapture/Files; or the folder you choose; screenshots only when **Keep it in the captures
 folder** is on); in its `Settings` folder: its settings, the history list, drafts of unfinished edits, your

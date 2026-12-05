@@ -11,7 +11,6 @@
 //   fgrect             the window in front: {"x","y","w","h"} in real pixels
 //   app                the program in front as Task Manager names it: {"name","exe"}
 //   wins               the visible windows, front to back: [{"x","y","w","h"},…]
-//   wheel|<x>|<y>|<n>  puts the mouse at x,y and turns the wheel n notches (negative = down), for scrolling captures
 //   ocr|<file>         the text in a picture, by Windows' own text recognition (no internet): {"text"} or {"error"}
 //   clipfiles|<file>   puts that file on the clipboard as a file (to paste into Discord, Explorer…): 1 or 0
 //   changed|<area>     tells Windows a setting changed (WM_SETTINGCHANGE, like Settings does): only "Control Panel\Keyboard"
@@ -43,8 +42,6 @@ static class W {
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-    [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, int data, UIntPtr extra);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int c);
     [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool f);
@@ -128,7 +125,6 @@ static class AgHelper {
         }, IntPtr.Zero);
         return "[" + string.Join(",", list.ToArray()) + "]";
     }
-    static string Wheel(int x, int y, int n) { W.SetCursorPos(x, y); Thread.Sleep(30); W.mouse_event(0x0800, 0, 0, n * 120, UIntPtr.Zero); return "{\"ok\":true}"; }
 
     // Windows' own text recognition (Windows.Media.Ocr), reached the way .NET reaches Windows' newer parts, by name at
     // run time: nothing extra is needed to build this file, and nothing is downloaded.
@@ -215,7 +211,6 @@ static class AgHelper {
             case "fgrect": return FgRect();
             case "app": return App();
             case "wins": return Wins();
-            case "wheel": { int x, y, n; return p.Length > 3 && int.TryParse(p[1], out x) && int.TryParse(p[2], out y) && int.TryParse(p[3], out n) ? Wheel(x, y, n) : "{}"; }
             case "ocr": return p.Length > 1 ? Ocr(line.Substring(4)) : "{}";
             case "clipfiles": return p.Length > 1 ? ClipFiles(line.Substring(10)) : "0";
             case "runas": return p.Length > 1 ? RunAs(line.Substring(6)) : "0";

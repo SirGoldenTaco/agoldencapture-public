@@ -2,6 +2,28 @@
 
 Newest first. Each release on GitHub also lists the files changed since the one before.
 
+## 1.7
+
+- **Removed: the scrolling capture.** Its results came out messy (parts doubled or cut where the page moved), so it is gone rather than left half-working: its button, its hotkey, its tray entry, its Print screen choice and its code (including the helper's mouse-wheel command). Region, window and full-screen captures and recordings are unchanged.
+- **New: Settings → Hotkeys → "Reset the capture keys".** It stops a capture that is stuck and takes the capture keys again, without closing the app.
+- **The capture keys recover by themselves.** A capture that never ended no longer blocks every key until a restart: Windows' screen picture and the selection screen now have time limits, and when a capture key is pressed while a capture has been stuck for 20 seconds, that capture is dropped. A key another program held (or Windows, right after sign-in) is asked for again every 15 seconds until it is free.
+- **Don't run it as administrator.** Recording a video or GIF doesn't work when the app runs as administrator (Windows refuses the screen). [aGoldenHub](https://github.com/SirGoldenTaco/agoldenhub-public) no longer offers to open it as administrator, and when a recording is refused that way the app says so and what to do.
+- **Recording: when Windows refuses the screen the first way, the app tries two others** before giving up. With sound, the screen-share way is tried first (the old way gave a silent sound track on some PCs).
+- **A capture or recording that fails says why in the app's own window too.** With Windows' notifications off, it used to seem to do nothing.
+- **Region capture: a monitor Windows didn't hand over in time is asked for once more.** If it is still left out, the app names it (it used to get no selection screen, silently).
+- **The selection screen is put on top again when it shows,** and brought forward again if it gets no mouse (another window was in front).
+- **Fixed: "Couldn't unpack it" after Settings → Tools → Get it.** The app called Windows' unpacker by its short name; it now calls Windows' own `tar.exe` in `System32` by its full path, and if that fails, tries Windows PowerShell's `Expand-Archive`. Both are part of Windows and run hidden.
+- **A failed unpack now says why:** what each unpacker answered, and where the downloaded file is kept, so you can unpack it yourself and use **Choose a file…**. This message is in English only for now.
+- **Get it (Settings → Tools): when GitHub's hourly limit is reached,** the message says so plainly, with the time to try again.
+- **An open copy can be brought to the front** (a `raise.txt` note from [aGoldenHub](https://github.com/SirGoldenTaco/agoldenhub-public) in this app's own settings folder), also from the tray and when it runs as administrator, without starting a second copy. Nothing is read from the note and nothing goes online.
+- **New layout: nothing folds any more.** Every group of Settings and every card with a title is always open: no fold arrows, no Expand all / Collapse all. Two things stay folded on purpose: the Danger zone and the language list. Cards sit in columns, as many as fit (one on a narrow window, up to four on a wide one, never more columns than cards), and Settings uses the same columns, with its search box. Text and search boxes now have the app's own look instead of the system's. The start setup is one column on a wide window, and the aGoldenHub bar stays hidden while the start setup is open.
+- **New: Settings → Show AI features (off at first).** Until you turn it on, nothing about AI shows anywhere in the app, every AI setting is off and nothing is sent to an AI; the start setup shows only this switch.
+- **The app can be asked to close itself.** When [aGoldenHub](https://github.com/SirGoldenTaco/agoldenhub-public) updates, uninstalls or closes this app while it is open, it leaves a small note file (`quit.txt`) in this app's own `Settings` folder; the app sees it within half a second, deletes it and quits the normal way. **Force close**, when you open a second copy, uses the same note first, so it also works when the open copy runs as administrator. Nothing is read from the note and nothing goes online.
+- **Update checks no longer count against GitHub's hourly limit.** The newest version is read from where this repo's plain "newest release" address on `github.com` points, and the download uses the file's plain link (before: `api.github.com`). If GitHub ever answers "too many", the app tells you the time to try again.
+- **Removed:** unused code: the error-log calls, and code that handled the names of the developer's own copies of the apps. None of it did anything in this public copy.
+
+No new internet connections (the update check now asks `github.com` instead of `api.github.com`), and every setting stays off.
+
 ## 1.6
 
 - **The app uses the window's whole width** and adapts when you resize it, on every tab. Settings shows its cards in two or three columns on a wide window and in one on a narrow one.

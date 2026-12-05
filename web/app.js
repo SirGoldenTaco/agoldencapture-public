@@ -11,7 +11,7 @@ const KIND = { image: "Pictures", video: "Videos", gif: "GIFs", text: "Text", dr
 const ACTIONS = [
   ["region", "⛶", "Region", "Drag an area, or click a window"], ["fixed", "⬚", "Set region", "The same area every time, no dragging"], ["window", "🗔", "Active window", "The window you're using"], ["full", "🖥️", "Full screen", "The monitor the mouse is on"],
   ["record", "⏺", "Record video", "MP4 of an area or the screen"], ["gif", "🎞️", "Record GIF", "Made on this computer"], ["color", "🎨", "Pick a colour", "Copies its code"],
-  ["ocr", "🔤", "Text from screen", "Copies the text in an area"], ["qr", "▣", "Read a QR code", "Copies what it says"], ["scroll", "⇵", "Scrolling capture", "Drag the part that scrolls; Esc stops it"],
+  ["ocr", "🔤", "Text from screen", "Copies the text in an area"], ["qr", "▣", "Read a QR code", "Copies what it says"],
 ];
 let ST = null, tab = "cap", hist = { kind: "", items: [], total: 0, sort: "date", dir: "desc" }, ups = { kind: "", items: [], total: 0, sort: "date", dir: "desc" }, latest = [], editing = null;
 
@@ -34,8 +34,8 @@ async function makeGifHere(it, opt) {
     if (!r || !r.ok) throw new Error((r && r.error) || "no answer");
     toast("GIF ready (" + fmtSize(r.item.size) + "). It's in your captures.", false, 7000);
     cap("notify", { title: "GIF ready", body: r.item.name, id: r.item.id });
-    alog("gif made here " + fmtSize(r.item.size)); refresh();
-  } catch (e) { toast("The GIF couldn't be made: " + plain(e) + " The recording is kept as a video.", true, 10000); alog("gif failed: " + plain(e), true); }
+ refresh();
+  } catch (e) { toast("The GIF couldn't be made: " + plain(e) + " The recording is kept as a video.", true, 10000); }
   finally { off(); }
 }
 
@@ -305,11 +305,11 @@ async function vMakeHere() {
     const r = await window.native.media(Object.assign(vBody(), { id: V.it.id }));
     if (!r || !r.ok) throw new Error((r && r.error) || "no answer");
     toast("Saved: " + r.item.name + " (" + fmtSize(r.item.size) + "). It's in your captures.", false, 7000);
-    alog("video edit here " + V.fmt + " " + fmtSize(r.item.size));
+
     V.base = vSig();
     if (V.draftId) { Drafts.del(V.draftId).catch(() => {}); V.draftId = null; }
     if (!EDWIN) refresh(); else cap("notifyRefresh").catch(() => {});
-  } catch (e) { toast("The edit couldn't be made: " + plain(e), true, 12000); alog("video edit failed: " + plain(e), true); }
+  } catch (e) { toast("The edit couldn't be made: " + plain(e), true, 12000); }
   finally { off(); b.disabled = false; }
 }
 $("vSave").onclick = () => vMakeHere();
@@ -637,7 +637,7 @@ async function draftRestore() {
     Editor.open($("edCanvas"), image, edChanged); Editor.load(meta.objs);
     draftBase = Editor.state().base;
     $("edPin").hidden = !DESK; layersShow(layersShown(), true); drawTools();
-    toast("Your unfinished edit is back. Save it, or press Back twice to drop it.", false, 7000); alog("draft restored");
+    toast("Your unfinished edit is back. Save it, or press Back twice to drop it.", false, 7000);
   } catch (e) {}
 }
 /* ---- Drafts: edits you chose to keep for later ("Save as draft" when leaving). Kept on this device, listed on the
@@ -662,7 +662,7 @@ async function saveImageDraft() {
   const im = await loadImage(Editor.dataUrl()), id = editing.draftId || newDraftId();
   await Drafts.put(id, { id, kind: "image", name: editing.name, capId: editing.id || null, at: Date.now(), thumb: thumbOf(im, im.width, im.height), objs: st.objs, base });
   editing.draftId = id; Editor.saved();
-  toast("Saved as a draft. Find it on the Capture tab under Drafts.", false, 5000); alog("draft saved (picture)");
+  toast("Saved as a draft. Find it on the Capture tab under Drafts.", false, 5000);
   if (EDWIN) cap("notifyRefresh").catch(() => {});
 }
 async function saveVideoDraft() {
@@ -671,7 +671,7 @@ async function saveVideoDraft() {
   const v = { parts: V.parts.map((p) => ({ a: p.a, b: p.b })), crop: V.crop, asp: V.asp, fmt: V.fmt, w: $("vW").value, spd: $("vSpd").value, fps: $("vFps").value, q: $("vQ").value, rev: $("vRev").checked, mute: $("vMute").checked };
   await Drafts.put(id, { id, kind: "video", name: V.it.name, capId: V.it.id, at: Date.now(), thumb: thumbOf(m, vW0(), vH0()), v });
   V.draftId = id; V.base = vSig();
-  toast("Saved as a draft. Find it on the Capture tab under Drafts.", false, 5000); alog("draft saved (video)");
+  toast("Saved as a draft. Find it on the Capture tab under Drafts.", false, 5000);
   if (EDWIN) cap("notifyRefresh").catch(() => {});
 }
 function vApplyDraft(d) {
@@ -884,7 +884,7 @@ async function openFile(f) {
 }
 
 /* ------------------------------------------------------------------ settings (Windows) */
-const KEYNAMES = { region: "Capture a region", fixed: "Capture the set region", window: "Capture the active window", full: "Capture the full screen", record: "Record a video (press again to stop)", pause: "Pause or resume the recording", gif: "Record a GIF (press again to stop)", color: "Pick a colour", ocr: "Text from the screen", qr: "Read a QR code", scroll: "Scrolling capture (press again or Esc to stop)" };
+const KEYNAMES = { region: "Capture a region", fixed: "Capture the set region", window: "Capture the active window", full: "Capture the full screen", record: "Record a video (press again to stop)", pause: "Pause or resume the recording", gif: "Record a GIF (press again to stop)", color: "Pick a colour", ocr: "Text from the screen", qr: "Read a QR code" };
 function accel(e) {
   const k = e.key; if (["Control", "Shift", "Alt", "Meta"].includes(k)) return null;
   const mods = [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Super"].filter(Boolean);
@@ -912,6 +912,7 @@ function drawSettings() {
     const n = $("prtNote"); n.hidden = !(s.prtTake && (ST.snip || ST.hotkeyFail.prt));
     n.textContent = ST.hotkeyFail.prt ? "Another program holds the Print screen key (ShareX, Lightshot…). Close it, then turn this off and on again." : "Windows still opens its own tool: sign out of Windows and back in once (or restart).";
   }
+  $("keysFixRow").hidden = ST.platform === "android";      // the phone has no capture keys
   const box = $("keys"); box.textContent = "";
   for (const k of Object.keys(KEYNAMES).filter((x) => !WIN_ONLY().includes(x))) {
     box.appendChild(el("span", null, KEYNAMES[k]));
@@ -946,10 +947,15 @@ if (DESK) {
   $("fixedSet").onclick = async () => { try { const r = await cap("setFixed"); ST.settings = r.settings; drawSettings(); toast(r.set ? "Region set." : "Nothing was changed."); } catch (e) { toast(plain(e), true); } };
   $("fixedClear").onclick = async () => { try { const r = await cap("clearFixed"); ST.settings = r.settings; drawSettings(); } catch (e) { toast(plain(e), true); } };
 }
-const PRT_ACTS = ["region", "full", "window", "fixed", "record", "gif", "ocr", "scroll"];
+const PRT_ACTS = ["region", "full", "window", "fixed", "record", "gif", "ocr"];
 if (DESK) {
   $("sPrt").onchange = async () => { const c = $("sPrt"); c.disabled = true; await setOne({ prtTake: c.checked }); c.disabled = false; try { ST = Object.assign(ST, await cap("state")); } catch (e) {} drawSettings(); drawActions();
     toast(c.checked ? "Print screen is aGoldenCapture's now." : "Print screen is back to Windows' setting."); };
+  $("keysFix").onclick = async () => { const b = $("keysFix"); b.disabled = true;
+    try { const r = await cap("resetKeys"); ST.hotkeyFail = r.hotkeyFail || {}; drawSettings(); drawActions();
+      const bad = Object.keys(ST.hotkeyFail).length;
+      toast(r.recording ? "A recording is in progress: stop it first, then press this again." : bad ? "Done, but " + (bad === 1 ? "one key is" : bad + " keys are") + " still held by Windows or another program (see the note next to it)." : "Done. The capture keys are ready again.", !!(r.recording || bad), 8000); }
+    catch (e) { toast(plain(e), true); } b.disabled = false; };
   $("prtOpen").onclick = async () => { try { const r = await cap("openSnipSetting"); if (!r.ok) toast("Windows didn't open its Settings page" + (r.error ? ": " + r.error : "."), true); } catch (e) { toast(plain(e), true); } };
   $("sPrtAct").onchange = async () => { await setOne({ prtAction: $("sPrtAct").value }); drawSettings(); };
 }
@@ -1010,7 +1016,7 @@ function qualBlock(box, cur, phone, set) {
 }
 function drawPhone() {}
 
-const WIN_ONLY = () => (ST && ST.platform === "linux" ? ["window", "ocr", "scroll"] : []);
+const WIN_ONLY = () => (ST && ST.platform === "linux" ? ["window", "ocr"] : []);
 function drawActions() {
   const box = $("capActs"); box.textContent = "";
   const add = (icon, name, hintText, key, fn) => { const b = el("button", "act"); b.type = "button"; b.appendChild(el("i", null, icon)); const t = el("span"); t.appendChild(document.createTextNode(name)); const sm = el("small", null, hintText); if (key) { sm.appendChild(document.createTextNode(" ")); sm.appendChild(el("kbd", null, key)); } t.appendChild(sm); b.appendChild(t); b.onclick = fn; box.appendChild(b); };
@@ -1065,7 +1071,7 @@ async function getTool(t, btn, st) {
   try {
     const r = await window.native.toolGet(t.get);
     if (!r || !r.ok) { st.textContent = "It didn't work: " + ((r && r.error) || "no answer"); return; }
-    st.textContent = "Ready."; loadTools(); alog("tool " + t.get + " ready");
+    st.textContent = "Ready."; loadTools();
   } finally { off(); btn.disabled = false; }
 }
 function askYesNo(text, yes, no) {
@@ -1107,7 +1113,7 @@ $("histMore").onclick = () => loadHist(true);
   $("tabHist").hidden = !DESK; $("setDesk").hidden = !DESK;
   initUpdates();
   ["dragover", "drop"].forEach((t) => document.addEventListener(t, (e) => { e.preventDefault(); if (t === "drop") { const f = [...(e.dataTransfer.files || [])].find((x) => x.type.startsWith("image/")); if (f) openFile(f); } }));
-  alog("opened" + (NATIVE.kind === "a" ? " on Android" : DESK ? " on Windows" : ""));
+
   if (DESK) {
     try { ST = await cap("state"); } catch (e) { toast(plain(e), true); }
     try { drawSettings(); } catch (e) { }      // Settings' cards filled in now (the start setup shows them before Settings is ever opened)
@@ -1116,6 +1122,8 @@ $("histMore").onclick = () => loadHist(true);
         refresh();
         if (d.edit && d.item.kind === "image") openEditor(d.item.id);
         else if (d.gif) makeGif(d.item, d.gif);
+      } else if (name === "info") { toast(String((d && d.text) || ""), false, 9000);
+      } else if (name === "problem") { toast(String((d && d.text) || "Something went wrong."), true, 15000);
       } else if (name === "needTool") { if (window.agNeedTool) agNeedTool(d.feature, d.tool, d.key); else toast(d.feature + " needs " + d.tool + ": Settings → Tools.", true, 9000); }
       else if (name === "edit") openEditor(d.id);
       else if (name === "refresh") refresh();
