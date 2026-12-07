@@ -22,6 +22,37 @@ async function copyText(text) {
   try { if (DESK) await cap("copyText", { text }); else if (window.AndroidNative && window.AndroidNative.copyText) window.AndroidNative.copyText(text); else await navigator.clipboard.writeText(text); return true; } catch (e) { return false; }
 }
 
+/* "Made with" line (owner 12-06): pictures and texts made to share can carry a small line saying which app made them, with
+   its public page. Chosen before sharing with the "Add a 'Made with' link" tick box beside the share buttons (remembered).
+   Your copy: ticked at first; public copies: not ticked (MADE_DEFAULT false). */
+const MADE = { app: "aGoldenCapture", link: "github.com/SirGoldenTaco/agoldencapture-public" }, MADE_DEFAULT = false;
+const madeOn = () => { try { const v = localStorage.getItem("agMadeWith"); return v == null ? MADE_DEFAULT : v === "1"; } catch (e) { return MADE_DEFAULT; } };
+const madeSet = (on) => { try { localStorage.setItem("agMadeWith", on ? "1" : "0"); } catch (e) {} };
+const madeLine = () => "Made with " + MADE.app + " · " + MADE.link;
+const madeText = (t) => madeOn() ? String(t).replace(/\s+$/, "") + "\n\n" + madeLine() : t;
+/* the line in a small dark box in the bottom-right corner of a picture */
+async function madeStamp(blob, type) {
+  if (!madeOn() || !blob || (blob.type && !/^image\/(png|jpeg|webp)$/.test(blob.type))) return blob;   // pictures only (an animated GIF or a video is left as it is)
+  const bm = await createImageBitmap(blob), c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height;
+  const g = c.getContext("2d"); g.drawImage(bm, 0, 0);
+  const t = madeLine(); let fs = Math.max(10, Math.round(Math.min(c.width, c.height) * 0.022)), w;
+  const set = () => { g.font = "600 " + fs + "px system-ui,'Segoe UI',Roboto,sans-serif"; w = g.measureText(t).width; };
+  set(); while (w + fs * 2 > c.width && fs > 7) { fs--; set(); }
+  const pad = Math.round(fs * 0.45), x = c.width - w - pad * 3, y = c.height - fs - pad * 3;
+  g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(x, y, w + pad * 2, fs + pad * 2);
+  g.fillStyle = "rgba(255,255,255,.92)"; g.textBaseline = "top"; g.fillText(t, x + pad, y + pad + 1);
+  const out = type || blob.type || "image/png";
+  return await new Promise((r) => c.toBlob((b) => r(b || blob), out, 0.92));
+}
+/* the tick box, put after a row of share buttons */
+function madeBox(after) {
+  if (!after) return; const old = document.getElementById("agMadeBox"); if (old) old.remove();
+  const l = document.createElement("label"); l.id = "agMadeBox"; l.title = "Adds \"" + madeLine() + "\" to what you save, copy or share";
+  l.style.cssText = "display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim,#9aa1ad);cursor:pointer;user-select:none;margin:0 4px";
+  l.innerHTML = '<input type="checkbox" style="accent-color:#e3b341;width:15px;height:15px;margin:0"> Add a "Made with" link';
+  const i = l.querySelector("input"); i.checked = madeOn(); i.onchange = () => madeSet(i.checked);
+  after.insertAdjacentElement("afterend", l);
+}
 /** Record GIF: the recording becomes a GIF on this computer. */
 const makeGif = (it, opt) => makeGifHere(it, opt);
 /** On this computer: the recording becomes a GIF here (ffmpeg, and gifski when it's there). */
@@ -843,9 +874,11 @@ $("sEdLayers").checked = layersShown(); $("sEdLayers").onchange = () => layersSh
 $("lyTop").onclick = () => Editor.raise("top"); $("lyUp").onclick = () => Editor.raise(1); $("lyDown").onclick = () => Editor.raise(-1); $("lyBottom").onclick = () => Editor.raise("bottom");
 $("lyDup").onclick = () => Editor.duplicate(); $("lyDel").onclick = () => Editor.remove();
 $("lyAll").onclick = () => { const l = Editor.layers(); Editor.hideAll(!(l.length && l.every((x) => x.hidden))); };
+madeBox($("edCopy"));
 $("edCopy").onclick = guard(async () => {
-  if (DESK) await cap("copyImage", { dataUrl: Editor.dataUrl() });
-  else await navigator.clipboard.write([new ClipboardItem({ "image/png": await Editor.blob() })]);
+  const pic = await madeStamp(await Editor.blob(), "image/png");
+  if (DESK) await cap("copyImage", { dataUrl: await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(pic); }) });
+  else await navigator.clipboard.write([new ClipboardItem({ "image/png": pic })]);
   toast("Picture copied.");
 });
 $("edPin").onclick = guard(() => cap("pin", { dataUrl: Editor.dataUrl() }));
