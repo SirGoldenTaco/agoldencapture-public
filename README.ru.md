@@ -1,4 +1,4 @@
-<!-- source-sha256: 4652ab602d19bf42b8f23ee36101dcc3a56f16f9e0b5f3689e1a5c722e642231 -->
+<!-- source-sha256: 7eff4e5d5cae4b6867ef29a91eb1c327bf16aa0c65b832b906771390bc522546 -->
 > Эта страница переведена автоматически и может содержать ошибки. Основной считается страница на английском: [README.md](README.md).
 
 # aGoldenCapture
@@ -42,7 +42,7 @@ On Linux, некоторые среды рабочего стола (больш�
 
 ## Особая благодарность
 
-- **Leyley** ([@blankedblaze-a11y](https://github.com/blankedblaze-a11y)): человеческий мозг, тестирование и идеи
+- **Leyley** ([@ThatGirlLeyley](https://github.com/ThatGirlLeyley)): человеческий мозг, тестирование и идеи
 - **ryuuko-kryoto** ([@ryuuko-kryoto](https://github.com/ryuuko-kryoto)): человеческий мозг, тестирование и идеи
 - **licorecoil** ([@licorecoil](https://github.com/licorecoil)): человеческий мозг, тестирование и идеи
 - **paranoid.K** ([@ParanoidKryoTo](https://github.com/ParanoidKryoTo)): человеческий мозг, тестирование и идеи

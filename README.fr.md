@@ -1,4 +1,4 @@
-<!-- source-sha256: 4652ab602d19bf42b8f23ee36101dcc3a56f16f9e0b5f3689e1a5c722e642231 -->
+<!-- source-sha256: 7eff4e5d5cae4b6867ef29a91eb1c327bf16aa0c65b832b906771390bc522546 -->
 > Cette page a été traduite automatiquement et peut contenir des erreurs. La page en anglais fait foi : [README.md](README.md).
 
 # aGoldenCapture
@@ -46,7 +46,7 @@ L'application s'ouvre dans la langue de votre appareil si elle est disponible, e
 
 ## Remerciements
 
-- **Leyley** ([@blankedblaze-a11y](https://github.com/blankedblaze-a11y)) : cerveau humain, tests et idées
+- **Leyley** ([@ThatGirlLeyley](https://github.com/ThatGirlLeyley)) : cerveau humain, tests et idées
 - **ryuuko-kryoto** ([@ryuuko-kryoto](https://github.com/ryuuko-kryoto)) : cerveau humain, tests et idées
 - **licorecoil** ([@licorecoil](https://github.com/licorecoil)) : cerveau humain, tests et idées
 - **paranoid.K** ([@ParanoidKryoTo](https://github.com/ParanoidKryoTo)) : cerveau humain, tests et idées

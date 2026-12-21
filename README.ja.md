@@ -1,4 +1,4 @@
-<!-- source-sha256: 4652ab602d19bf42b8f23ee36101dcc3a56f16f9e0b5f3689e1a5c722e642231 -->
+<!-- source-sha256: 7eff4e5d5cae4b6867ef29a91eb1c327bf16aa0c65b832b906771390bc522546 -->
 > このページは機械翻訳されており、誤りが含まれている可能性があります。英語のページが基準です: [README.md](README.md)
 
 # aGoldenCapture
@@ -34,7 +34,7 @@ Linux では、一部のデスクトップ (Wayland のほとんど) は、ア�
 
 ## スペシャルサンクス
 
-- **Leyley** ([@blankedblaze-a11y](https://github.com/blankedblaze-a11y)): 人間の脳みそ、テストとアイデア
+- **Leyley** ([@ThatGirlLeyley](https://github.com/ThatGirlLeyley)): 人間の脳みそ、テストとアイデア
 - **ryuuko-kryoto** ([@ryuuko-kryoto](https://github.com/ryuuko-kryoto)): 人間の脳みそ、テストとアイデア
 - **licorecoil** ([@licorecoil](https://github.com/licorecoil)): 人間の脳みそ、テストとアイデア
 - **paranoid.K** ([@ParanoidKryoTo](https://github.com/ParanoidKryoTo)): 人間の脳みそ、テストとアイデア
