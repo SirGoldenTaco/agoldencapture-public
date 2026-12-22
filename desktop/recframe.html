@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Recording zone</title>
+<style>
+  /* The frame around the zone being recorded (hidden from the recording itself). Its sides and corners resize the zone until
+     ▶ is pressed; the window reaches G px outside the zone so there is room to grab them. Everything else lets clicks through. */
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-select:none}
+  :root{--g:12px}
+  .line{position:fixed;inset:calc(var(--g) - 3px);border:3px solid #e3b341;box-sizing:border-box;pointer-events:none}
+  .h{position:fixed}
+  .h[data-e=n]{top:0;left:var(--g);right:var(--g);height:var(--g);cursor:ns-resize}
+  .h[data-e=s]{bottom:0;left:var(--g);right:var(--g);height:var(--g);cursor:ns-resize}
+  .h[data-e=w]{left:0;top:var(--g);bottom:var(--g);width:var(--g);cursor:ew-resize}
+  .h[data-e=e]{right:0;top:var(--g);bottom:var(--g);width:var(--g);cursor:ew-resize}
+  .h[data-e=nw],.h[data-e=ne],.h[data-e=sw],.h[data-e=se]{width:calc(var(--g) * 2);height:calc(var(--g) * 2)}
+  .h[data-e=nw]{top:0;left:0;cursor:nwse-resize}.h[data-e=se]{bottom:0;right:0;cursor:nwse-resize}
+  .h[data-e=ne]{top:0;right:0;cursor:nesw-resize}.h[data-e=sw]{bottom:0;left:0;cursor:nesw-resize}
+  /* visible knobs: the corners and the middle of each side can be dragged */
+  .k{position:fixed;width:10px;height:10px;background:#e3b341;border:1px solid #1b1503;border-radius:2px;pointer-events:none;transform:translate(-50%,-50%)}
+  .fixed .h,.fixed .k{display:none}
+</style>
+</head>
+<body>
+<div class="line"></div>
+<div class="h" data-e="n"></div><div class="h" data-e="s"></div><div class="h" data-e="w"></div><div class="h" data-e="e"></div>
+<div class="h" data-e="nw"></div><div class="h" data-e="ne"></div><div class="h" data-e="sw"></div><div class="h" data-e="se"></div>
+<div class="k" style="left:calc(var(--g) - 1.5px);top:calc(var(--g) - 1.5px)"></div><div class="k" style="left:calc(100% - var(--g) + 1.5px);top:calc(var(--g) - 1.5px)"></div>
+<div class="k" style="left:calc(var(--g) - 1.5px);top:calc(100% - var(--g) + 1.5px)"></div><div class="k" style="left:calc(100% - var(--g) + 1.5px);top:calc(100% - var(--g) + 1.5px)"></div>
+<div class="k" style="left:50%;top:calc(var(--g) - 1.5px)"></div><div class="k" style="left:50%;top:calc(100% - var(--g) + 1.5px)"></div>
+<div class="k" style="left:calc(var(--g) - 1.5px);top:50%"></div><div class="k" style="left:calc(100% - var(--g) + 1.5px);top:50%"></div>
+<script>
+"use strict";
+let over = false, drag = null;
+const hover = (on) => { if (on !== over) { over = on; window.rec.zone("hover", on); } };
+document.addEventListener("mousemove", (e) => { if (!drag) hover(!document.body.classList.contains("fixed") && !!(e.target.closest && e.target.closest(".h"))); });
+document.addEventListener("mouseleave", () => { if (!drag) hover(false); });
+for (const h of document.querySelectorAll(".h")) h.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return; h.setPointerCapture(e.pointerId); drag = { x: e.screenX, y: e.screenY }; window.rec.zone("begin", { edge: h.dataset.e });
+  h.onpointermove = (m) => { if (drag) window.rec.zone("drag", { dx: m.screenX - drag.x, dy: m.screenY - drag.y }); };
+  h.onpointerup = h.onpointercancel = () => { drag = null; h.onpointermove = null; window.rec.zone("end"); hover(false); };
+});
+window.rec.onCmd((cmd) => { if (cmd === "fixed") { document.body.classList.add("fixed"); hover(false); } });
+</script>
+</body>
+</html>

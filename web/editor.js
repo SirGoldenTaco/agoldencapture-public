@@ -6,15 +6,15 @@
 "use strict";
 const Editor = (() => {
   const TOOLS = [["move", "Move", "✥"], ["crop", "Crop", "⛶"], ["arrow", "Arrow", "↗"], ["line", "Line", "╱"], ["rect", "Box", "▭"], ["ellipse", "Circle", "◯"], ["pen", "Pen", "✎"],
-    ["marker", "Highlight", "▮"], ["text", "Text", "T"], ["step", "Steps", "①"], ["blur", "Blur", "░"], ["pixel", "Pixelate", "▦"]];
+    ["marker", "Highlight", "▮"], ["text", "Text", "T"], ["step", "Steps", "①"], ["blur", "Blur", "░"], ["pixel", "Pixelate", "▦"], ["spot", "Spotlight", "◐"], ["zoom", "Magnifier", "🔍"]];
   const COLORS = ["#e3b341", "#ff3b30", "#34c759", "#0a84ff", "#ffffff", "#000000"];
   let cv, g, base, objs = [], undo = [], redo = [], tool = "arrow", color = COLORS[1], size = 2, drag = null, picked = -1, dirty = false, onChange = () => {}, textBox = null, cropBox = null, seq = 1, editingText = null;
   /* what a new shape starts with (changed from the options row): fill 0 none / 1 solid / 2 see-through, dash 0 solid / 1 dashes / 2 dots, heads of an arrow, see-through, a plate behind text */
   const defs = { fill: 0, dash: 0, heads: "end", alpha: 1, bg: false };
-  const NAMES = { arrow: "Arrow", line: "Line", rect: "Box", ellipse: "Circle", pen: "Pen", marker: "Highlight", text: "Text", step: "Step", blur: "Blur", pixel: "Pixelate" };
+  const NAMES = { arrow: "Arrow", line: "Line", rect: "Box", ellipse: "Circle", pen: "Pen", marker: "Highlight", text: "Text", step: "Step", blur: "Blur", pixel: "Pixelate", spot: "Spotlight", zoom: "Magnifier" };
   const isCover = (o) => o.type === "blur" || o.type === "pixel";
   const isLine = (o) => o.type === "line" || o.type === "arrow";
-  const isBox = (o) => !o.pts && (o.type === "rect" || o.type === "ellipse" || o.type === "blur" || o.type === "pixel" || o.type === "marker");
+  const isBox = (o) => !o.pts && (o.type === "rect" || o.type === "ellipse" || o.type === "blur" || o.type === "pixel" || o.type === "marker" || o.type === "spot" || o.type === "zoom");
   /** Every shape is a layer: it gets an id and a name ("Arrow 2") the first time it is seen. */
   function tag(o) {
     if (!o.id) o.id = seq++; else seq = Math.max(seq, o.id + 1);
@@ -92,7 +92,58 @@ const Editor = (() => {
         g.drawImage(t, 0, 0, t.width, t.height, x, y, w, h); g.imageSmoothingEnabled = true;
       }
     } else if (o.type === "marker") { const n = norm(o); g.globalAlpha = A * 0.4; g.fillRect(n.x, n.y, n.w, n.h); }
+    else if (o.type === "spot") {          // Spotlight (12-10): everything else dimmed, the area kept bright with soft corners
+      const n = norm(o), r = Math.min(n.w, n.h) * 0.08;
+      g.fillStyle = "rgba(0,0,0," + Math.min(0.85, 0.35 + (o.size || 2) * 0.08) + ")"; g.beginPath(); g.rect(0, 0, W(), H());
+      if (g.roundRect) g.roundRect(n.x, n.y, n.w, n.h, r); else g.rect(n.x, n.y, n.w, n.h); g.fill("evenodd");
+    } else if (o.type === "zoom") {        // Magnifier (12-10): what's under the circle, twice as big, with a ring around it
+      const n = norm(o), cx = n.x + n.w / 2, cy = n.y + n.h / 2, rx = Math.max(1, n.w / 2), ry = Math.max(1, n.h / 2);
+      g.save(); g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.clip();
+      g.imageSmoothingQuality = "high"; g.drawImage(base, cx - rx / 2, cy - ry / 2, rx, ry, n.x, n.y, n.w, n.h); g.restore();
+      g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.lineWidth = lw(o) + 4 * unit(); g.strokeStyle = "rgba(255,255,255,.9)"; g.stroke();
+      g.lineWidth = lw(o); g.strokeStyle = o.color; g.stroke();
+    }
     g.restore();
+  }
+  /* The crop magnifier sits on the page beside the picture, never painted on it: in the empty room around the picture when
+     there is enough (it shrinks to fit, down to 60 px), else beside the corner being moved on the outside of the frame. */
+  function showLoupe(lp) {
+    let el = showLoupe.el;
+    if (!lp) { if (el) el.style.display = "none"; return; }
+    const st = cv.parentElement; if (!st) return;
+    if (!el) { el = showLoupe.el = document.createElement("canvas"); el.className = "edLoupe"; el.style.cssText = "position:absolute;pointer-events:none;z-index:5;border:1px solid #e3b341;border-radius:4px;background:#14161a;box-shadow:0 2px 12px rgba(0,0,0,.6)"; }
+    if (el.parentElement !== st) { if (getComputedStyle(st).position === "static") st.style.position = "relative"; st.appendChild(el); }
+    const sr = st.getBoundingClientRect(), ratio = sr.width / (st.offsetWidth || 1) || 1, r = cv.getBoundingClientRect(), sw = st.clientWidth, sh = st.clientHeight;
+    const L = (x) => (x - sr.left) / ratio - st.clientLeft, T = (y) => (y - sr.top) / ratio - st.clientTop;     // page pixels inside the stage
+    const pl = Math.max(0, L(r.left)), pt = Math.max(0, T(r.top)), pr = Math.min(sw, L(r.right)), pb = Math.min(sh, T(r.bottom));
+    const px = L(r.left + (lp.fx / W()) * r.width), py = T(r.top + (lp.fy / H()) * r.height), n = cropBox;
+    const lab = 20, gap = 6, MAX = 153, MIN = 60, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    // the room on each side of the picture; the side nearest the corner being moved wins when it is roomy enough
+    const sides = [["r", sw - pr - 2 * gap, sh - 2 * gap, Math.abs(pr - px)], ["l", pl - 2 * gap, sh - 2 * gap, Math.abs(px - pl)], ["b", sw - 2 * gap, sh - pb - 2 * gap, Math.abs(pb - py)], ["t", sw - 2 * gap, pt - 2 * gap, Math.abs(py - pt)]]
+      .map(([k, w, h, d]) => ({ k, S: Math.min(MAX, w, h - lab), d })).filter((o) => o.S >= MIN).sort((a, b) => (b.S >= MAX - 1) - (a.S >= MAX - 1) || a.d - b.d || b.S - a.S);
+    let S, bx, by;
+    if (sides.length) {
+      const o = sides[0]; S = Math.floor(o.S);
+      if (o.k === "r" || o.k === "l") { bx = o.k === "r" ? pr + gap : pl - gap - S; by = clamp(py - (S + lab) / 2, gap, sh - gap - S - lab); }
+      else { by = o.k === "b" ? pb + gap : pt - gap - S - lab; bx = clamp(px - S / 2, gap, sw - gap - S); }
+    } else {      // the picture fills the stage: beside the corner, on the outside of the frame when there is room
+      S = Math.max(MIN, Math.min(MAX, Math.floor(Math.min(sw, sh - lab) / 3)));
+      const g2 = 26, right = lp.fx > n.x + n.w / 2, bottom = lp.fy > n.y + n.h / 2;
+      bx = lp.vert ? (right ? px + g2 : px - g2 - S) : px - S / 2; by = lp.horiz ? (bottom ? py + g2 : py - g2 - S - lab) : py - S / 2;
+      if (bx + S > sw) bx = px - g2 - S; if (bx < 0) bx = px + g2; if (by + S + lab > sh) by = py - g2 - S - lab; if (by < 0) by = py + g2;
+      bx = clamp(bx, 0, sw - S); by = clamp(by, 0, sh - S - lab);
+    }
+    const dpr = Math.max(1, Math.min(3, (window.devicePixelRatio || 1) * ratio)), cw = Math.round(S * dpr), ch = Math.round((S + lab) * dpr);
+    if (el.width !== cw || el.height !== ch) { el.width = cw; el.height = ch; }
+    el.style.width = S + "px"; el.style.height = S + lab + "px"; el.style.left = Math.round(bx) + "px"; el.style.top = Math.round(by) + "px"; el.style.display = "block";
+    const x = el.getContext("2d"), Z = S / lp.N, c = (lp.N >> 1) * Z;
+    x.setTransform(dpr, 0, 0, dpr, 0, 0); x.imageSmoothingEnabled = false; x.fillStyle = "#14161a"; x.fillRect(0, 0, S, S + lab);
+    x.drawImage(draw.lp, 0, 0, lp.N, lp.N, 0, 0, S, S);
+    x.strokeStyle = "#e3b341"; x.lineWidth = 1.5; x.beginPath();        // where the frame's edge runs
+    if (lp.vert) { x.moveTo(c, 0); x.lineTo(c, S); } if (lp.horiz) { x.moveTo(0, c); x.lineTo(S, c); }
+    x.stroke();
+    x.fillStyle = "#eceef2"; x.font = (S < 120 ? 10 : 12) + "px ui-monospace,Consolas,monospace"; x.textBaseline = "middle";      // a narrow one shows only the size
+    x.fillText(S < 120 ? Math.round(n.w) + "×" + Math.round(n.h) : Math.round(n.w) + " × " + Math.round(n.h) + "  " + lp.fx + "," + lp.fy, 4, S + lab / 2 + 1);
   }
   function draw(forExport) {
     g.clearRect(0, 0, W(), H()); g.drawImage(base, 0, 0);
@@ -125,24 +176,7 @@ const Editor = (() => {
       for (const [hx, hy] of handles()) { g.beginPath(); g.rect(hx - hs / 2, hy - hs / 2, hs, hs); g.fill(); g.stroke(); }
       g.restore();
     }
-    if (loupe) {
-      const k = scale(), S = 153 * k, Z = S / loupe.N, gap = 26 * k, lab = 24 * k, c = (loupe.N >> 1) * Z;
-      // beside the corner or side being moved, on the outside of the frame when there is room, always inside the picture
-      let bx = loupe.vert ? (loupe.right ? loupe.fx + gap : loupe.fx - gap - S) : loupe.fx - S / 2, by = loupe.horiz ? (loupe.bottom ? loupe.fy + gap : loupe.fy - gap - S - lab) : loupe.fy - S / 2;
-      if (bx + S > W()) bx = loupe.fx - gap - S; if (bx < 0) bx = Math.min(W() - S, loupe.fx + gap);
-      if (by + S + lab > H()) by = loupe.fy - gap - S - lab; if (by < 0) by = Math.min(H() - S - lab, loupe.fy + gap);
-      bx = Math.max(0, bx); by = Math.max(0, by);
-      g.save(); g.imageSmoothingEnabled = false;
-      g.fillStyle = "#14161a"; g.fillRect(bx - 2 * k, by - 2 * k, S + 4 * k, S + lab + 4 * k);
-      g.drawImage(draw.lp, 0, 0, loupe.N, loupe.N, bx, by, S, S);
-      g.strokeStyle = "#e3b341"; g.lineWidth = Math.max(1, 1.5 * k); g.beginPath();        // where the frame's edge runs
-      if (loupe.vert) { g.moveTo(bx + c, by); g.lineTo(bx + c, by + S); } if (loupe.horiz) { g.moveTo(bx, by + c); g.lineTo(bx + S, by + c); }
-      g.stroke();
-      g.strokeStyle = "#e3b341"; g.lineWidth = Math.max(1, k); g.strokeRect(bx - 1.5 * k, by - 1.5 * k, S + 3 * k, S + lab + 3 * k);
-      g.fillStyle = "#eceef2"; g.font = (12 * k) + "px ui-monospace,Consolas,monospace"; g.textBaseline = "middle";
-      g.fillText(Math.round(cropBox.w) + " × " + Math.round(cropBox.h) + "   " + loupe.fx + "," + loupe.fy, bx + 6 * k, by + S + lab / 2 + k);
-      g.restore();
-    }
+    showLoupe(loupe);
     const so = objs[picked];
     if (so && !so.hidden && !cropBox && so !== editingText) {       // the selected shape: a dashed frame, and the points it can be reshaped by
       const k = scale(); g.save(); g.strokeStyle = "#e3b341"; g.lineWidth = 1.5 * k;
@@ -358,11 +392,14 @@ const Editor = (() => {
       return c.toDataURL("image/jpeg", 0.85).split(",")[1];
     },
     /** Blur boxes given in thousandths of the picture's width and height (0-1000), each as its own layer named after what it hides. */
+    /** Blurs each box: in thousandths of the picture (x, y, w, h 0..1000), or in the picture's own pixels when b.px is set
+        (boxes from Windows' text recognition, already exact: only 2 pixels around them). */
     cover(boxes) {
       commitText(); const list = (boxes || []).filter((b) => b && b.w > 0 && b.h > 0); if (!list.length) return 0;
       push(); const pad = 0.006;
       for (const b of list) {
-        const x1 = Math.max(0, (b.x / 1000 - pad) * W()), y1 = Math.max(0, (b.y / 1000 - pad) * H()), x2 = Math.min(W(), ((b.x + b.w) / 1000 + pad) * W()), y2 = Math.min(H(), ((b.y + b.h) / 1000 + pad) * H());
+        const k = b.px ? 1 : 0, kx = k ? 1 : W() / 1000, ky = k ? 1 : H() / 1000, px = k ? 2 : pad * W(), py = k ? 2 : pad * H();
+        const x1 = Math.max(0, b.x * kx - px), y1 = Math.max(0, b.y * ky - py), x2 = Math.min(W(), (b.x + b.w) * kx + px), y2 = Math.min(H(), (b.y + b.h) * ky + py);
         const o = add({ type: "blur", x1, y1, x2, y2, color, size: 4 }); if (b.what) o.name = "Hidden: " + String(b.what).slice(0, 40);
       }
       picked = -1; draw(); onChange(); return list.length;
@@ -436,6 +473,29 @@ const Editor = (() => {
     },
     cropping: () => tool === "crop" && !!cropBox,
     cropSize: () => (cropBox ? { w: Math.round(cropBox.w), h: Math.round(cropBox.h) } : null),
+    /** Make it pretty (12-10): the picture on a background with room around it, rounded corners, a shadow and an
+        optional window frame; the drawn layers move with it. o: {pad (0..0.3 of the width), bg (css colour or "g1".."g3"
+        or "none"), radius (px), shadow (bool), frame ("none" | "win" | "browser")}. Undo takes it back. */
+    pretty(o) {
+      commitText(); push();
+      const w0 = W(), h0 = H(), u = Math.max(1, Math.round(Math.max(w0, h0) / 700)), pad = Math.round(w0 * Math.max(0, Math.min(0.3, o.pad || 0)));
+      const bar = o.frame && o.frame !== "none" ? Math.round(30 * u) : 0, rad = Math.round((o.radius || 0) * u);
+      const c = document.createElement("canvas"); c.width = w0 + pad * 2; c.height = h0 + bar + pad * 2; const x = c.getContext("2d");
+      const G = { g1: ["#f0c34d", "#c4862a"], g2: ["#58a6ff", "#a371f7"], g3: ["#1f2937", "#0b0d11"], g4: ["#56d364", "#1b7f5a"] };
+      if (G[o.bg]) { const gr = x.createLinearGradient(0, 0, c.width, c.height); gr.addColorStop(0, G[o.bg][0]); gr.addColorStop(1, G[o.bg][1]); x.fillStyle = gr; x.fillRect(0, 0, c.width, c.height); }
+      else if (o.bg && o.bg !== "none") { x.fillStyle = o.bg; x.fillRect(0, 0, c.width, c.height); }
+      const shape = () => { x.beginPath(); if (x.roundRect) x.roundRect(pad, pad, w0, h0 + bar, rad); else x.rect(pad, pad, w0, h0 + bar); };
+      if (o.shadow && pad) { x.save(); x.shadowColor = "rgba(0,0,0,.45)"; x.shadowBlur = 30 * u; x.shadowOffsetY = 10 * u; shape(); x.fillStyle = "#000"; x.fill(); x.restore(); }
+      x.save(); shape(); x.clip();
+      if (bar) {
+        x.fillStyle = o.frame === "win" ? "#202226" : "#2b2e35"; x.fillRect(pad, pad, w0, bar);
+        if (o.frame === "browser") { ["#ff5f57", "#febc2e", "#28c840"].forEach((col, i) => { x.fillStyle = col; x.beginPath(); x.arc(pad + 16 * u + i * 18 * u, pad + bar / 2, 5.5 * u, 0, Math.PI * 2); x.fill(); }); x.fillStyle = "#3a3e47"; if (x.roundRect) { x.beginPath(); x.roundRect(pad + 80 * u, pad + 7 * u, Math.min(w0 - 100 * u, 420 * u), bar - 14 * u, 8 * u); x.fill(); } }
+        else { x.strokeStyle = "#cfd3da"; x.lineWidth = Math.max(1, u); const y = pad + bar / 2, r0 = pad + w0 - 14 * u; x.beginPath(); x.moveTo(r0 - 6 * u, y - 6 * u); x.lineTo(r0 + 6 * u, y + 6 * u); x.moveTo(r0 + 6 * u, y - 6 * u); x.lineTo(r0 - 6 * u, y + 6 * u); x.moveTo(r0 - 52 * u, y - 5 * u); x.rect(r0 - 52 * u, y - 5 * u, 10 * u, 10 * u); x.moveTo(r0 - 96 * u, y); x.lineTo(r0 - 84 * u, y); x.stroke(); }
+      }
+      x.drawImage(base, pad, pad + bar); x.restore();
+      base = c; for (const ob of objs) shift(ob, pad, pad + bar);
+      picked = -1; if (cropBox) cropBox = { x: 0, y: 0, w: base.width, h: base.height }; fit(); draw(); onChange(); return true;
+    },
     cropApply, cropReset() { if (tool === "crop") { cropReset(); draw(); onChange(); } },
     dataUrl() { commitText(); const p = picked; picked = -1; draw(true); const u = cv.toDataURL("image/png"); picked = p; draw(); return u; },
     blob() { commitText(); const p = picked; picked = -1; draw(true); return new Promise((res) => cv.toBlob((b) => { picked = p; draw(); res(b); }, "image/png")); },

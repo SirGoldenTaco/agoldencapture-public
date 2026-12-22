@@ -12,8 +12,14 @@
 //   app                the program in front as Task Manager names it: {"name","exe"}
 //   wins               the visible windows, front to back: [{"x","y","w","h"},…]
 //   ocr|<file>         the text in a picture, by Windows' own text recognition (no internet): {"text"} or {"error"}
+//   ocrw|<file>        the same, word by word with where each word is: {"words":[{"t","l","x","y","w","h"}]} (l: the line it's on)
 //   clipfiles|<file>   puts that file on the clipboard as a file (to paste into Discord, Explorer…): 1 or 0
 //   changed|<area>     tells Windows a setting changed (WM_SETTINGCHANGE, like Settings does): only "Control Panel\Keyboard"
+//   wheel|<x>|<y>|<n>|<how>  turns the mouse wheel n notches down (up when n is negative) over that point (real pixels), for
+//                      the scrolling capture: "post" hands the wheel message to the window there without moving the mouse;
+//                      "input" puts the mouse there for a moment, turns the wheel like the mouse does, and puts it back.
+//                      Only the wheel: no keys, no clicks. 1 done, 0 not. "post" may name the window: wheel|x|y|n|post|<hwnd>
+//   hwndat|<x>|<y>     the window under that point (real pixels), as a number, for "wheel … post" (0: none)
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -50,6 +56,13 @@ static class W {
     [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeoutW(IntPtr h, uint msg, UIntPtr w, string l, uint flags, uint ms, out UIntPtr res);
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int size);
+    [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+    [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
+    [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint f, int dx, int dy, int data, UIntPtr e);
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int size);
 }
 
@@ -142,7 +155,8 @@ static class AgHelper {
         task.GetType().GetMethod("Wait", Type.EmptyTypes).Invoke(task, null);
         return task.GetType().GetProperty("Result").GetValue(task, null);
     }
-    static string Ocr(string file) {
+    static string Ocr(string file) { return Ocr(file, false); }
+    static string Ocr(string file, bool words) {
         try {
             Type engineT = RT("Windows.Media.Ocr.OcrEngine", "Windows.Foundation"), fileT = RT("Windows.Storage.StorageFile", "Windows.Storage");
             Type decT = RT("Windows.Graphics.Imaging.BitmapDecoder", "Windows.Graphics"), bmpT = RT("Windows.Graphics.Imaging.SoftwareBitmap", "Windows.Graphics");
@@ -156,9 +170,17 @@ static class AgHelper {
                 object dec = Await(decT.GetMethod("CreateAsync", new[] { streamT }).Invoke(null, new object[] { stream }), decT);
                 object bmp = Await(decT.GetMethod("GetSoftwareBitmapAsync", Type.EmptyTypes).Invoke(dec, null), bmpT);
                 object res = Await(engineT.GetMethod("RecognizeAsync").Invoke(engine, new object[] { bmp }), resT);
-                var lines = new List<string>();
-                foreach (object line in (System.Collections.IEnumerable)resT.GetProperty("Lines").GetValue(res, null))
+                var lines = new List<string>(); var ws = new List<string>(); int ln = 0;
+                foreach (object line in (System.Collections.IEnumerable)resT.GetProperty("Lines").GetValue(res, null)) {
                     lines.Add((string)line.GetType().GetProperty("Text").GetValue(line, null));
+                    if (words) foreach (object w in (System.Collections.IEnumerable)line.GetType().GetProperty("Words").GetValue(line, null)) {
+                        object r = w.GetType().GetProperty("BoundingRect").GetValue(w, null); Type rt = r.GetType();
+                        Func<string, int> n = (k) => (int)Math.Round(Convert.ToDouble(rt.GetProperty(k).GetValue(r, null)));
+                        ws.Add("{\"t\":\"" + Esc((string)w.GetType().GetProperty("Text").GetValue(w, null)) + "\",\"l\":" + ln + ",\"x\":" + n("X") + ",\"y\":" + n("Y") + ",\"w\":" + n("Width") + ",\"h\":" + n("Height") + "}");
+                    }
+                    ln++;
+                }
+                if (words) return "{\"words\":[" + string.Join(",", ws.ToArray()) + "]}";
                 return "{\"text\":\"" + Esc(string.Join("\n", lines.ToArray())) + "\"}";
             } finally { var d = stream as IDisposable; if (d != null) d.Dispose(); }
         } catch (Exception e) {
@@ -201,6 +223,31 @@ static class AgHelper {
         catch { return "0"; }
     }
 
+    // wheel|x|y|n|how: the scrolling capture turns the wheel over the area it captures (see the list at the top)
+    static string Wheel(string[] p) {
+        int x, y, n;
+        if (p.Length < 5 || !int.TryParse(p[1], out x) || !int.TryParse(p[2], out y) || !int.TryParse(p[3], out n) || n == 0 || Math.Abs(n) > 20) return "0";
+        int delta = -120 * n;                                  // one notch is 120; a negative turn scrolls down
+        if (p[4] == "post") {
+            IntPtr h = IntPtr.Zero; long given;
+            if (p.Length > 5 && long.TryParse(p[5], out given) && given != 0) { h = (IntPtr)given; if (!W.IsWindow(h)) return "0"; }
+            else h = W.WindowFromPoint(new W.POINT { X = x, Y = y });
+            if (h == IntPtr.Zero) return "0";
+            IntPtr wp = (IntPtr)((long)((uint)delta & 0xFFFFu) << 16), lp = (IntPtr)(long)((((uint)y & 0xFFFFu) << 16) | ((uint)x & 0xFFFFu));
+            return W.PostMessageW(h, 0x020A /* WM_MOUSEWHEEL */, wp, lp) ? "1" : "0";
+        }
+        if (p[4] == "input") {
+            W.POINT was; bool had = W.GetCursorPos(out was);
+            if (!W.SetCursorPos(x, y)) return "0";
+            Thread.Sleep(15);
+            W.mouse_event(0x0800 /* MOUSEEVENTF_WHEEL */, 0, 0, delta, UIntPtr.Zero);
+            Thread.Sleep(40);                                  // the wheel reaches the window under the mouse before it moves back
+            if (had) W.SetCursorPos(was.X, was.Y);
+            return "1";
+        }
+        return "0";
+    }
+
     static string Answer(string line) {
         string[] p = line.Split('|');
         switch (p[0]) {
@@ -212,9 +259,12 @@ static class AgHelper {
             case "app": return App();
             case "wins": return Wins();
             case "ocr": return p.Length > 1 ? Ocr(line.Substring(4)) : "{}";
+            case "ocrw": return p.Length > 1 ? Ocr(line.Substring(5), true) : "{}";
             case "clipfiles": return p.Length > 1 ? ClipFiles(line.Substring(10)) : "0";
             case "runas": return p.Length > 1 ? RunAs(line.Substring(6)) : "0";
             case "changed": return p.Length > 1 ? Changed(line.Substring(8)) : "0";
+            case "wheel": return Wheel(p);
+            case "hwndat": { int x, y; if (p.Length < 3 || !int.TryParse(p[1], out x) || !int.TryParse(p[2], out y)) return "0"; return ((long)W.WindowFromPoint(new W.POINT { X = x, Y = y })).ToString(); }
             default: return "";
         }
     }

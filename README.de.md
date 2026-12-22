@@ -1,43 +1,55 @@
-<!-- source-sha256: 7eff4e5d5cae4b6867ef29a91eb1c327bf16aa0c65b832b906771390bc522546 -->
+<!-- source-sha256: 4557c3b734a330eb30fa34a5b274a8c65f314c6d381413e43833141dc043c203 -->
 > Diese Seite wurde maschinell übersetzt und kann Fehler enthalten. Maßgeblich ist die englische Seite: [README.md](README.md).
 
 # aGoldenCapture
 
-Screenshots, Bildschirmaufnahmen und ein Editor im Stil von ShareX. Für Windows und Linux. Alles bleibt auf Ihrem
+Screenshots, Bildschirmaufnahmen und ein Editor, im Stil von ShareX. Für Windows und Linux. Alles bleibt auf Ihrem
 Computer: nichts wird hochgeladen.
 
-- **Aufnehmen:** Einen Bereich (ziehen Sie eine Fläche; unter Windows klickt man auf ein Fenster und die Auswahl rast darauf ein), einen festen Bereich (immer die gleiche Fläche), das aktive Fenster (Windows), den Vollbildschirm oder aus der Zwischenablage. Eine Lupe zeigt das genaue Pixel.
-- **Aufzeichnen** Sie den Bildschirm oder einen Bereich als MP4-Video (mit dem Computer-Sound, wenn Sie ihn aktivieren), pausieren und fortsetzen Sie es, oder **GIF aufnehmen**: Die Aufnahme wird auf Ihrem Computer in ein GIF umgewandelt.
-- **Halten Sie aGoldenCapture von Aufnahmen fern** (Einstellungen → Aufzeichnung, standardmäßig deaktiviert): Wie OBS bleibt das Fenster geöffnet, wird aber nie in Screenshots oder Aufnahmen angezeigt, auch nicht in Aufnahmen oder Bildschirmfreigaben anderer Apps. Diese Version schaltet es einmal beim ersten Öffnen aus, auch wenn es zuvor aktiviert war.
-- **Werkzeuge:** Wählen Sie eine Farbe aus (kopiert ihren Code), lesen Sie einen QR-Code, Text vom Bildschirm (Windows' eigene Texterkennung, nur Windows).
-- **Der Editor:** Zuschneiden, Pfeile, Linien, Kästen, Kreise, Stift, Textmarker, Text, nummerierte Schritte, Weichzeichnen und Pixeln, mit Ebenen, Rückgängig und Wiederherstellen. Dann Speichern, Als speichern, Kopieren oder Anpinnen (hält es über allem).
-- **Der Video-/GIF-Editor:** Schneiden Sie eine Aufnahme in Teile, entfernen oder ordnen Sie sie neu an, beschneiden, Größe, Geschwindigkeit, umkehren, mit oder ohne Ton, und speichern Sie dann eine MP4- oder GIF-Kopie (das Original wird nie geändert).
-- **Verlauf** listet alles auf, was auf diesem Computer aufgenommen wurde, mit Entwürfen für Bearbeitungen, die Sie später fertigstellen möchten.
-- **✨ Claude** (optional, deaktiviert: Einstellungen → Claude, mit Ihrem eigenen Claude API-Schlüssel): Kopieren Sie im Editor den Text in einem Bild, übersetzen Sie ihn, erklären Sie ihn, benennen Sie ihn oder **Persönliche Informationen ausblenden** (verschwimmt Namen, E-Mails, Nummern und Gesichter, die es findet). Sie zahlen Anthropic dafür, pro Anfrage.
-- **KI bleibt außer Sicht, bis Sie sie wünschen.** Einstellungen → **KI-Funktionen anzeigen** ist standardmäßig deaktiviert: Bis Sie es aktivieren, wird nirgendwo in der App etwas über KI angezeigt, jede KI-Einstellung ist deaktiviert und nichts wird jemals an eine KI gesendet.
-- **Nichts ist standardmäßig aktiviert.** Jeder Schalter in den Einstellungen ist standardmäßig deaktiviert und es ist keine Tastenkombination festgelegt: Wählen Sie Ihre in Einstellungen → Hotkeys (z. B. `Ctrl+PrintScreen` für einen Bereich).
-- **Wohin ein Screenshot geht:** Mit jedem "Nach einem Screenshot"-Schalter deaktiviert, öffnet sich das App-Fenster und der neue Screenshot befindet sich unter **Neueste** und in **Verlauf**, markiert als "nicht gespeichert", mit einem **Speichern**-Button. Ein nicht gespeicherter Screenshot wird gelöscht, wenn die App geschlossen wird; aktivieren Sie **Im Ordner "Aufnahmen" speichern**, um jeden Screenshot zu behalten (im Ordner: C:\Users\<you>\aGolden\aGoldenCapture\Files).
+- **Aufnehmen:** ein Bereich (Fläche ziehen; unter Windows ein Fenster anklicken, wobei die Auswahl sich daran ausrichtet), ein festgelegter Bereich (dieselbe Fläche jedes Mal), das aktive Fenster (Windows), der Vollbildmodus oder aus der Zwischenablage. Eine Lupe zeigt das exakte Pixel an.
+- **Aufnahme** des Bildschirms oder eines Bereichs als MP4-Video (mit dem Computer-Sound, wenn Sie ihn aktivieren), Pausieren und Fortsetzen, oder **GIF aufnehmen**: Die Aufnahme wird auf Ihrem Computer in ein GIF umgewandelt.
+- **aGoldenCapture aus Aufnahmen ausschließen** (Einstellungen → Aufnahme, standardmäßig deaktiviert): Wie bei OBS bleibt das Fenster geöffnet, erscheint aber nie in Screenshots oder Aufnahmen, auch nicht in den Aufnahmen oder Bildschirmfreigaben anderer Apps. Diese Version schaltet es beim ersten Öffnen einmalig aus, auch wenn Sie es zuvor aktiviert hatten.
+- **Werkzeuge:** Farbe auswählen (kopiert ihren Code), QR-Code lesen, Text vom Bildschirm (die eigene Texterkennung von Windows, nur Windows).
+- **Der Editor:** Zuschneiden, Pfeile, Linien, Rahmen, Kreise, Stift, Textmarker, Text, nummerierte Schritte, Unschärfe und Pixeln, mit Ebenen, Rückgängig und Wiederholen. Danach Speichern, Speichern unter, Kopieren oder Anheften (hält es über allem).
+- **Der Video-/GIF-Editor:** Eine Aufnahme in Teile schneiden, diese entfernen oder neu anordnen, zuschneiden, Größe, Geschwindigkeit, umkehren, mit oder ohne Sound, dann eine MP4- oder GIF-Kopie speichern (das Original wird nie verändert).
+- **Verlauf** listet alles auf, was auf diesem Computer aufgenommen wurde, mit Entwürfen für Bearbeitungen, die Sie gespeichert haben, um sie später fertigzustellen. **Wörter in meinen Screenshots durchsuchen** (Windows, deaktiviert): Die eigene Texterkennung von Windows liest jedes Bild einmalig auf diesem Computer, sodass die Suche im Verlauf sie anhand dessen findet, was sie zeigen.
+- **Scroll-Aufnahme (Windows):** Einen Bereich auswählen, Start drücken, und die App dreht das Mausrad darüber automatisch und fügt die Ansichten zu einem hohen Bild zusammen (sie sendet niemals Tasten oder Klicks).
+- **Vollbild:** Alle Bildschirme in einem Bild, oder der Monitor, den Sie auswählen (oder der, auf dem sich die Maus befindet).
+- **Aufnahmen:** Ihr Mikrofon (gemischt mit dem Computer-Sound) und Ihre Webcam in einer runden Blase, beide deaktiviert; Aufnahmebereich verschieben und in der Größe ändern.
+- **Schön machen** (ein Hintergrund, Raum drumherum, abgerundete Ecken, ein Schatten, ein Rahmen) und **Hervorheben** (ein Spotlight, eine Lupe) im Editor.
+- **Ganze Seite (Brave und andere Chromium-Browser, deaktiviert):** Eine Browser-Erweiterung zeichnet eine ganze Webseite und übergibt sie an die App. Einstellungen → Browser-Erweiterung (Ganze Seite) → **Browser-Erweiterung Seiten an die App übergeben lassen** startet deaktiviert; wenn aktiviert, schreibt die App die Erweiterung in `C:\Users\<you>\aGolden\aGoldenCapture\extension` und lauscht nur auf diesem Computer (`127.0.0.1`, Ports 47613–47616 oder ein freier Port), wobei sie nur ein Bild von der Erweiterung mit dem von der App vergebenen Schlüssel macht. Sie laden sie selbst (brave://extensions → Entwicklermodus → Nicht gepacktes laden).
+- **Sicherung (optional, deaktiviert):** Kopien der Einstellungen dieser App an den Orten, die Sie auswählen: ein Ordner (Ordner von OneDrive, Google Drive und Dropbox funktionieren auch), ein USB-Stick oder WebDAV / Nextcloud (eine Adresse, die Sie eingeben). Ihre Schlüssel werden nur in eine Kopie aufgenommen, wenn Sie sie mit einem Passwort sperren (AES-256-GCM).
+- **Einstellungen → Protokolle:** Die App führt eine kurze Liste ihrer eigenen Fehler nur auf diesem Computer (`Settings\logs\errors.txt`, maximal 512 KB); nichts wird gesendet. **Meine Protokolle exportieren** speichert eine Kopie mit Ihrem Benutzernamen, dem Namen dieses Computers, Ihrem Home-Ordner, E-Mail- und Internetadressen sowie Schlüsseln entfernt und zeigt sie an, bevor Sie sie speichern.
+- **✨ KI (optional, deaktiviert: Einstellungen → KI/Internet startet bei Aus).** Im Editor: Text in einem Bild kopieren, übersetzen, erklären, benennen oder **Persönliche Informationen ausblenden** (verwischt Namen, E-Mails, Nummern und Gesichter, die es findet). Wer antwortet, ist Ihre Wahl: **Claude** (Ihr eigener Schlüssel, `api.anthropic.com`), **OpenRouter** (Ihr eigener Schlüssel, `openrouter.ai`; kostenlose Modelle werden von Anbietern ausgeführt, die das, was Sie senden, möglicherweise aufbewahren, und die Karte sagt das auch), **Anderer Dienst** (jede OpenAI-kompatible Adresse und jeder Schlüssel, den Sie eingeben) oder **Auf diesem PC** (Ollama unter `127.0.0.1:11434`: nichts verlässt Ihren Computer). Jede Karte sagt, wohin es geht und was gesendet wird.
+- **KI bleibt unsichtbar, bis Sie sie wollen.** Einstellungen → **KI-Funktionen anzeigen** startet deaktiviert: Bis Sie es aktivieren, wird nirgendwo in der App etwas über KI angezeigt, jede KI-Einstellung ist deaktiviert und es wird niemals etwas an eine KI gesendet.
+- **Nichts ist anfangs aktiviert.** Jeder Schalter in Einstellungen startet deaktiviert und es ist keine Schnellstarttaste festgelegt: Wählen Sie Ihre in Einstellungen → Schnellstarttasten (zum Beispiel `Ctrl+PrintScreen` für einen Bereich).
+- **Wohin ein Screenshot geht:** Wenn alle „Nach einem Screenshot“-Schalter deaktiviert sind, erscheint das Fenster der App und der neue Screenshot ist unter **Neueste** und im **Verlauf**, markiert als „nicht gespeichert“, mit einer **Speichern**-Schaltfläche. Ein nicht gespeicherter wird gelöscht, wenn die App geschlossen wird; aktivieren Sie **Im Ordner für Aufnahmen speichern**, um jeden zu behalten (im Ordner für Aufnahmen: C:\Users\<you>\aGolden\aGoldenCapture\Files).
 
-On Windows 11, wenn die `PrintScreen`-Taste das Snipping Tool von Windows öffnet, bietet Einstellungen die Möglichkeit, die Taste an
-aGoldenCapture zu übergeben (deaktiviert Einstellungen → Barrierefreiheit → Tastatur → "Taste „Druck“ zum Öffnen der Bildschirmaufnahme verwenden").
-**Einstellungen → Hotkeys → Übernahme der Druck-Taste** (Windows 11, standardmäßig deaktiviert) erledigt dies dauerhaft: Es deaktiviert dieselbe
-Windows-Einstellung (mit `reg.exe` in den Einstellungen Ihres Kontos) und die einfache Druck-Taste macht das, was Sie auswählen
-(standardmäßig eine Region). Der vorherige Zustand der Einstellung wird gespeichert und wiederhergestellt, wenn Sie den Schalter deaktivieren, sowie durch Zurücksetzen und
-Deinstallation. Jedes Mal, wenn diese Einstellung geändert wird, wird Windows mitgeteilt, dass sich die Tastatureinstellungen geändert haben (dieselbe Meldung, die die
-eigene Einstellungsseite von Windows sendet, vom Hilfsprogramm der App), sodass die Druck-Taste sofort reagiert. Wenn das Tool von Windows weiterhin
-geöffnet wird (oder nicht wiederhergestellt wird), melden Sie sich einmal von Windows ab und wieder an. Während aGoldenCapture nicht ausgeführt wird, passiert bei Druck auf die Druck-Taste nichts. **Öffnen Sie die Windows-Einstellung** darunter, um diese Seite der Windows-Einstellungen zu öffnen und sie selbst zu ändern oder zu überprüfen.
-**Einstellungen → Hotkeys → Erneutes Zuweisen der Aufnahmetasten** ist für den Fall, dass eine Aufnahmetaste nicht mehr funktioniert: Sie stoppt eine hängende Aufnahme (niemals eine laufende Aufnahme) und übernimmt die Tasten erneut, ohne die App zu schließen. Die App macht dies auch selbst: Wenn eine Aufnahmetaste gedrückt wird und eine Aufnahme seit 20 Sekunden hängen (kein Picker auf dem Bildschirm, keine Aufnahme), wird die hängende Aufnahme abgebrochen und die neue Aufnahme gestartet; eine Taste, die nicht übernommen werden konnte, wird alle 15 Sekunden erneut abgefragt. Ein geöffneter Picker oder eine laufende Aufnahme werden dadurch niemals unterbrochen. Es werden weder Daten gespeichert noch versendet.
-Unter Linux lassen einige Desktops (die meisten Wayland-basierten) keine Hotkeys zu oder ermöglichen keine Bildschirmaufnahmen ohne Nachfrage: Verwenden Sie die
-Buttons in der App oder das Tray-Symbol.
+Unter Windows 11 bietet die **Einstellungen** an, die Taste an aGoldenCapture zu übergeben, wenn ein `PrintScreen`-Hotkey das eigene Snipping Tool von Windows öffnet (dabei wird **Einstellungen → Barrierefreiheit → Tastatur → „Druck-Taste zum Öffnen der Bildschirmaufnahme verwenden“** deaktiviert).
+**Einstellungen → Hotkeys → Druck-Taste übernehmen** (Windows 11, standardmäßig deaktiviert) erledigt dies dauerhaft: Es deaktiviert dieselbe
+Windows-Einstellung (mit `reg.exe`, in den Einstellungen Ihres eigenen Kontos) und die normale Druck-Taste führt aus, was Sie auswählen
+(standardmäßig ein Bereich). Der vorherige Zustand der Einstellung wird gespeichert und wiederhergestellt, wenn Sie den Schalter deaktivieren, sowie bei
+Zurücksetzen und Deinstallation. Jedes Mal, wenn die Einstellung geändert wird, wird Windows mitgeteilt, dass sich die Tastatureinstellungen geändert haben (die gleiche Meldung, die die
+eigene Einstellungsseite von Windows sendet, vom Hilfsprogramm der App), sodass die Druck-Taste sofort reagiert; falls das Tool von Windows
+trotzdem geöffnet wird (oder nicht wiederhergestellt wird), melden Sie sich einmal von Windows ab und wieder an. Wenn aGoldenCapture nicht läuft, führt die Druck-Taste
+keine Aktion aus. **Windows-Einstellung öffnen** darunter öffnet diese Seite der Windows-Einstellungen, damit Sie sie selbst umschalten oder überprüfen können.
+**Einstellungen → Hotkeys → Aufnahmetasten zurücksetzen** ist für den Fall gedacht, dass eine Aufnahmetaste nicht mehr reagiert: Es stoppt eine
+festgefahrenen Aufnahme (niemals eine laufende Aufnahme) und übernimmt die Tasten erneut, ohne die App zu schließen. Die App führt
+dies auch selbst aus: Wenn eine Aufnahmetaste gedrückt wird und eine Aufnahme seit 20 Sekunden festgefahren ist (kein Auswahlmenü auf dem Bildschirm, keine
+laufende Aufnahme), wird die festgefahrene verworfen und die neue Aufnahme gestartet; eine Taste, die nicht übernommen werden konnte, wird
+alle 15 Sekunden erneut angefordert. Ein offenes Auswahlmenü oder eine laufende Aufnahme wird dadurch niemals unterbrochen. Durch beide Funktionen wird nichts gespeichert oder gesendet.
+Unter Linux erlauben einige Desktops (die meisten Wayland-basierten) Apps nicht, Hotkeys zu verwenden oder den Bildschirm aufzunehmen, ohne nachzufragen: Verwenden Sie die
+Schaltflächen in der App oder das Symbol in der Systemleiste.
 
-## Languages
+## Sprachen
 
 [English](README.md) · [Français](README.fr.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [Português (Brasil)](README.pt-BR.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md)
 
-15 Sprachen: Englisch, Français, Español, Deutsch, Português (Brasil), Italiano, Nederlands, Polski, Русский,
-Українська, Türkçe, 日本語, 한국어, 简体中文 und 繁體中文. Alle außer Englisch wurden mit einem lokalen KI-Modell übersetzt und dann überprüft: Einige Zeilen können in Englisch bleiben oder etwas steif klingen. Korrekturen sind willkommen (öffnen Sie ein Issue).
+15 Sprachen: English, Français, Español, Deutsch, Português (Brasil), Italiano, Nederlands, Polski, Русский,
+Українська, Türkçe, 日本語, 한국어, 简体中文 and 繁體中文. Alle außer English wurden mit einem lokalen KI-Modell übersetzt und anschließend
+geprüft: Einige Zeilen können auf English bleiben oder etwas steif klingen. Korrekturen sind willkommen (Issue öffnen).
 
-Die App öffnet in der Sprache Ihres Geräts, falls verfügbar, andernfalls auf Englisch. **Einstellungen → Sprache** ändert dies jederzeit: Ein zusammenklappbares Menü mit einem Suchfeld, in dem jede Sprache in ihrem eigenen Namen geschrieben steht. Jeder Text befindet sich in der App selbst (`web/lang/`): Nichts wird online übersetzt und nichts heruntergeladen.
+Die App öffnet sich in der Sprache Ihres Geräts, sofern diese vorhanden ist, andernfalls auf Englisch. **Einstellungen → Sprache** ändert dies jederzeit: ein einklappbares Menü mit einer Suchbox, in der jede Sprache in ihrem eigenen Namen geschrieben steht. Jeder Text befindet sich in der App selbst (`web/lang/`): nichts wird online übersetzt und nichts wird heruntergeladen.
 
 ## Besonderer Dank
 
@@ -49,147 +61,145 @@ Die App öffnet in der Sprache Ihres Geräts, falls verfügbar, andernfalls auf 
 ## Vorschau
 
 <table>
-<tr><td align="center" valign="top"><a href="docs/screenshots/capture-capture-dark.png"><img src="docs/screenshots/capture-capture-dark.png" width="420" alt="Capture"></a><br><b>Capture</b></td><td align="center" valign="top"><a href="docs/screenshots/capture-settings-dark.png"><img src="docs/screenshots/capture-settings-dark.png" width="420" alt="Settings (everything off, no hotkeys, made-up paths)"></a><br><b>Settings (everything off, no hotkeys, made-up paths)</b></td></tr>
+<tr><td align="center" valign="top"><a href="docs/screenshots/capture-capture-dark.png"><img src="docs/screenshots/capture-capture-dark.png" width="420" alt="Aufnehmen"></a><br><b>Aufnehmen</b></td><td align="center" valign="top"><a href="docs/screenshots/capture-settings-dark.png"><img src="docs/screenshots/capture-settings-dark.png" width="420" alt="Einstellungen (Alles deaktiviert, keine Tastenkürzel, erfundene Pfade)"></a><br><b>Einstellungen (Alles deaktiviert, keine Tastenkürzel, erfundene Pfade)</b></td></tr>
 </table>
 
-<sub>Die Screenshots zeigen die eigene Oberfläche der App, die mit diesem Code in einem Vorschau-Modus erstellt wurde. Angezeigte Pfade und Dateien sind fiktiv (`C:\Users\You\…`).</sub>
+<sub>Die Screenshots zeigen die eigene Oberfläche der App, erstellt aus diesem Code, aufgenommen im Vorschau-Modus. Die angezeigten Pfade und Dateien sind frei erfunden (`C:\Users\You\…`).</sub>
 
 ## Erster Start
 
-Beim ersten Öffnen (und einmal nach einem Update) führt eine kurze **Ersteinrichtung** Sie durch jede Einstellung, jeweils auf einem eigenen Bildschirm. Nichts ändert sich, es sei denn, Sie ändern es; **Ersteinrichtung überspringen** lässt alles wie es ist, und Einstellungen → Ersteinrichtung → **Ersteinrichtung erneut ausführen** zeigt sie erneut an. **Vor dem Beenden fragen** (Einstellungen, deaktiviert) bewirkt, dass das X und Beenden zuerst nachfragen.
+Beim ersten Öffnen (und einmal nach einem Update) führt ein kurzes **Start setup** durch jede Einstellung, jeweils einen Bildschirm nach dem anderen. Es ändert sich nichts, es sei denn, Sie ändern es; **Start setup überspringen** lässt alles so, wie es ist, und Einstellungen → Start setup → **Start setup erneut ausführen** zeigt es erneut an. **Vor Beenden fragen** (Einstellungen, aus) sorgt dafür, dass das X und Beenden zuerst fragen.
 
 ## Die Werkzeuge
 
-Screenshots benötigen nichts weiter. **GIF aufnehmen** und der **Video-/GIF-Editor** verwenden zwei kostenlose Tools, die in
-**Einstellungen → Werkzeuge** mit Angabe aufgeführt sind, ob sie gefunden wurden und wofür sie dienen:
+Screenshots brauchen nichts weiter. **GIF aufnehmen** und der **Video-/GIF-Editor** verwenden zwei kostenlose Werkzeuge, die in
+**Einstellungen → Werkzeuge** aufgeführt sind, mit Angabe, ob sie gefunden wurden und wofür sie dienen:
 
-- **ffmpeg** (für beide benötigt). Unter Windows lädt **Herunterladen** die ffmpeg-Version von BtbN herunter
-  ([BtbN's FFmpeg builds](https://github.com/BtbN/FFmpeg-Builds)). Unter Linux installieren Sie es mit `sudo apt install ffmpeg`.
-- **gifski** (optional, erzeugt die am besten aussehenden GIFs; ohne ihn erstellt ffmpeg sie). **Herunterladen** (Windows und Linux) lädt es von
-  [gifski's GitHub releases](https://github.com/ImageOptim/gifski) herunter.
+- **ffmpeg** (für diese beiden erforderlich). Auf Windows lädt **Holen** BtbNs ffmpeg-Build herunter
+  ([BtbNs FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds)). Auf Linux installierst du es mit `sudo apt install ffmpeg`.
+- **gifski** (optional, die bestaussehenden GIFs; ohne es erstellt ffmpeg sie). **Holen** (Windows und Linux) lädt
+  es von [gifskis GitHub-Releases](https://github.com/ImageOptim/gifski) herunter.
 
-Herunterladen funktioniert nur, wenn Sie darauf klicken, und erst nachdem Sie die Dateigröße und den Speicherort angegeben haben. Die Datei wird zunächst anhand des SHA-256-Werts überprüft, den GitHub dafür angibt, und dann in den gemeinsamen aGolden-Tools-Ordner gelegt (nichts wird im System installiert).
-Die Downloads werden in einen Ordner .downloads innerhalb des gemeinsamen aGolden-Tools-Ordners verschoben und nach jedem Download geleert. Jedes Tool hat auch eine Schaltfläche **Zur Website**.
+Holen funktioniert nur, wenn du darauf drückst, und nur nach Angabe, welche Datei, wie groß und von wo. Die Datei wird
+zuerst mit dem von GitHub dafür angegebenen SHA-256-Prüfwert abgeglichen und dann in den gemeinsamen aGolden-Werkzeugordner gelegt (es wird nichts im System installiert).
+Die Downloads werden in einen .downloads-Ordner innerhalb des gemeinsamen aGolden-Werkzeugordners gelegt, der nach jedem Download geleert wird. Jedes Werkzeug hat auch eine **Ihre Website**-Schaltfläche.
 
-Tools, die du mit **Herunterladen** erhältst, werden in einem Ordner gespeichert: `%LOCALAPPDATA%\aGolden tools` (Linux: `~/.local/share/aGolden tools`). Andere aGolden-Apps verwenden denselben Ordner, sodass ein Tool, das du in einer davon erhalten hast, auch von den anderen gefunden wird: einmal herunterladen, für alle. Es wird zuerst dort gesucht, dann in der von dir gewählten Datei, den üblichen Installationsordnern und in PATH.
+Werkzeuge, die du mit **Holen** erhältst, werden in einem Ordner gespeichert, `%LOCALAPPDATA%\aGolden tools` (Linux: `~/.local/share/aGolden tools`). Andere aGolden-Apps verwenden denselben Ordner, sodass ein in einer von ihnen erhaltenes Werkzeug von den anderen gefunden wird: hole es einmal. Dort wird zuerst gesucht, dann in der von dir gewählten Datei, den üblichen Installationsordnern und im PATH.
 
-Hast du ein Tool bereits an einem anderen Ort? Die App findet es auch in den üblichen Installationsordnern (neueste Version zuerst), in den Ordnern von winget, Chocolatey und Scoop sowie in deinem PATH. Oder drücke **Datei auswählen…**, um auf deine Kopie zu verweisen (wird nur auf diesem Gerät gespeichert; **Meine Auswahl vergessen** hebt dies auf). Sie sucht niemals in den eigenen Ordnern anderer Apps. Wenn ein Tool fehlt, zeigen Record GIF und der Editor an, welches, anstatt zu fehlschlagen.
+Hast du ein Werkzeug bereits woanders? Die App findet es auch in seinen üblichen Installationsordnern (neueste Version zuerst), in den Ordnern von winget, Chocolatey und Scoop sowie in deinem PATH. Oder drücke **Datei auswählen…**, um auf deine Kopie zu zeigen (nur auf diesem Gerät gespeichert; **Meine Auswahl vergessen** macht es rückgängig). Es wird nie in den eigenen Ordnern anderer Apps gesucht. Wenn ein Werkzeug fehlt, geben GIF aufnehmen und der Editor an, welches, anstatt zu fehlschlagen.
 
 ## Nicht als Administrator ausführen
 
-aGoldenCapture benötigt keine Administratorrechte, und [aGoldenHub](https://github.com/SirGoldenTaco/agoldenhub-public) bietet nicht mehr an, es als Administrator zu öffnen. Wenn du es selbst auf diese Weise öffnest (Rechtsklick → Als Administrator ausführen), **funktiert die Aufzeichnung eines Videos oder GIFs nicht**: Windows verweigert
-dem Recorder die Übergabe des Bildschirms von einem Programm, das als Administrator ausgeführt wird (eine Einschränkung der Engine, auf der die App basiert; Screenshots sind davon nicht betroffen). Die App teilt dies mit, wenn es passiert: schließe sie, öffne sie auf die normale Weise und nimm erneut auf.
-Wenn Aufnahmen nach Programm sortiert werden, wird ein Programm, das selbst als Administrator ausgeführt wird, anhand seines Dateinamens benannt.
+aGoldenCapture benötigt keine Administratorrechte, und [aGoldenHub](https://github.com/SirGoldenTaco/agoldenhub-public) bietet nicht mehr an, es als Administrator zu öffnen. Wenn Sie es auf diese Weise selbst öffnen (Rechtsklick → Als Administrator ausführen), **funktioniert die Aufnahme von Videos oder GIFs nicht**: Windows verweigert es, den Bildschirm an den Recorder eines Programms zu übergeben, das als Administrator ausgeführt wird (eine Einschränkung der Engine, auf der die App basiert; Screenshots sind nicht betroffen). Die App weist darauf hin, wenn dies geschieht: Schließen Sie sie, öffnen Sie sie auf die normale Weise und nehmen Sie erneut auf. Wenn Aufnahmen nach Programm sortiert werden, wird ein Programm, das selbst als Administrator ausgeführt wird, nach seinem Dateinamen benannt.
 
 ## Installation
 
 Lade die neueste Datei von [Releases](https://github.com/SirGoldenTaco/agoldencapture-public/releases) herunter:
 
 - **Windows:** `aGoldenCapture.exe` (nichts zu installieren).
-- **Linux:** `aGoldenCapture.AppImage`: erlaube es, als Programm auszuführen (`chmod +x`), und starte es dann.
+- **Linux:** `aGoldenCapture.AppImage`: Erlaube die Ausführung als Programm (`chmod +x`) und starte es anschließend.
 
-Die App prüft nur auf Updates, wenn du darum bittest (Einstellungen → Nach Updates suchen), oder jedes Mal, wenn sie geöffnet wird, wenn du dies aktivierst. Eine neue Version, die sie findet, wird nur installiert, wenn du Aktualisieren drückst, es sei denn, du aktivierst **Sofort installieren, wenn ich Nach Updates suchen drücke** (Einstellungen → Updates, standardmäßig deaktiviert).
+Die App prüft nur dann auf Updates, wenn du es anforderst (Einstellungen → Auf Updates prüfen), oder jedes Mal beim Öffnen, wenn du diese Option aktivierst. Eine gefundene neue Version wird nur installiert, wenn du auf **Aktualisieren** klickst, es sei denn, du aktivierst **Sofort installieren, wenn ich auf „Auf Updates prüfen“ klicke** (Einstellungen → Updates, standardmäßig deaktiviert).
 
-Die .exe und die AppImage können von jedem Ordner aus ausgeführt werden, in den du sie legst, und du kannst sie jederzeit verschieben: Die App speichert ihre Daten in
-ihrem eigenen Ordner (siehe [Wo es Dinge speichert](#where-it-keeps-things)), niemals daneben.
+Die .exe-Datei und das AppImage können aus jedem beliebigen Ordner ausgeführt werden, in den du sie legst, und können jederzeit verschoben werden: Die von der App gespeicherten Daten befinden sich in ihrem eigenen Ordner (siehe [Wo die App Daten speichert](#where-it-keeps-things)), niemals daneben.
 
 ## Was es über das Internet sendet
 
-An sich: nichts. Es wird nichts aus dem Internet geladen, wenn es geöffnet wird (die Rechtschreibprüfung ist deaktiviert). Ihre Screenshots und
-Aufnahmen verlassen niemals Ihren Computer. **Text vom Bildschirm** verwendet die eigene Texterkennung von Windows und **QR-Code lesen**
-verwendet einen QR-Code-Leser innerhalb der App: beides funktioniert nur auf Ihrem Computer und geht niemals online (ein QR-Code mit einem Link öffnet diesen nur, wenn Sie seine Benachrichtigung anklicken).
+Von sich aus: nichts. Beim Öffnen wird nichts aus dem Internet geladen (der Rechtschreibprüfer ist aus). Ihre Screenshots und
+Aufnahmen verlassen Ihren Computer nie. **Text aus dem Bildschirm** nutzt die eigene Texterkennung von Windows und **QR-Code lesen**
+nutzt einen QR-Reader innerhalb der App: Beide arbeiten nur auf Ihrem Computer und gehen nie online (ein QR-Code, der einen Link enthält,
+öffnet diesen nur, wenn Sie auf seine Benachrichtigung klicken).
 
-- **✨ Claude** (nur wenn Sie es aktivieren, Ihren Schlüssel hinzufügen und im Editor verwenden): das Bild im Editor (verkleinert) und Ihre Anfrage gehen mit Ihrem Schlüssel an die API von Anthropic.
-- **Herunterladen** (nur wenn Sie darauf drücken und Ja sagen): fragt die GitHub-Release-Seite dieses Tools (api.github.com) nach der neuesten
+- **✨ KI** (nur, wenn Sie eine auswählen, ihren Schlüssel hinzufügen und sie im Editor verwenden): Das Bild im Editor (verkleinert) und Ihre Anfrage werden an die von Ihnen gewählte KI gesendet: `api.anthropic.com` (Claude), `openrouter.ai` (OpenRouter), die Adresse, die Sie eingegeben haben (Anderer Dienst), oder nirgendwo außer diesem Computer (Auf diesem PC, `127.0.0.1:11434`). **Test** und **Aktualisieren** fordern von diesem Dienst seine Liste der Modelle an.
+- **Sicherung auf WebDAV / Nextcloud (nur, wenn Sie diesen Ort hinzufügen):** Die Kopie der Einstellungen wird an die Adresse gesendet, die Sie eingegeben haben, mit dem Benutzernamen und App-Passwort, die Sie angegeben haben.
+- **Ganze Seite:** nicht das Internet: Wenn der Schalter aktiviert ist, lauscht die App auf `127.0.0.1` auf die Erweiterung in Ihrem eigenen Browser, nur auf diesem Computer.
+- **Holen** (nur, wenn Sie darauf drücken und ja sagen): Fragt die GitHub-Release-Seite dieses Tools (api.github.com) nach der neuesten
   Version und lädt dann diese eine Datei herunter.
-- **Auf Updates prüfen:** fragt die Releases-Seite dieses Repositorys nach der neuesten Version.
-- **Die Website:** öffnet die Website des Tools in Ihrem Browser, nur wenn Sie darauf klicken.
-- **Die aGoldenHub-Karte und -Leiste** (Einstellungen → aGoldenHub): die Karte zeigt eine der anderen öffentlichen aGolden-Apps mit einem Link zu
-  [aGoldenHub](https://github.com/SirGoldenTaco/agoldenhub-public); **Die aGoldenHub-Leiste am unteren Rand der App anzeigen** (standardmäßig deaktiviert) fügt eine Leiste hinzu, die durch diese geht. Beides sind
-  einfache Links: nichts wird geladen oder gesendet, bis Sie auf einen klicken.
+- **Nach Updates suchen:** Fragt die Releases-Seite dieses Repositories nach der neuesten Version.
+- **Ihre Website:** Öffnet die Website des Tools in Ihrem Browser, nur wenn Sie darauf klicken.
+- **Die aGoldenHub-Karte und -Leiste** (Einstellungen → aGoldenHub): Die Karte zeigt eines der anderen öffentlichen aGolden-Apps, mit einem Link zu
+  [aGoldenHub](https://github.com/SirGoldenTaco/agoldenhub-public); **aGoldenHub-Leiste am unteren Rand der App anzeigen** (anfangs aus) fügt eine Leiste hinzu, die durch sie hindurchgeht. Beide sind
+  normale Links: Es wird nichts geladen oder gesendet, bis Sie auf einen klicken.
 
-## Wo sie ihre Daten ablegt
+## Wo die App Daten speichert
 
-- **Windows:** Alles, was die App speichert, befindet sich in einem Ordner Ihres Windows-Kontos: `C:\Users\<you>\aGolden\aGoldenCapture`:
-  `Einstellungen` (seine Einstellungen, die Verlaufsliste, Entwürfe unvollständiger Bearbeitungen, Ihr Claude API-Schlüssel, falls Sie einen hinzufügen), `Dateien` (Ihre Aufnahmen, es sei denn, Sie wählen in Einstellungen → Dateien einen anderen Ordner) und, falls die App ein Hilfsprogramm benötigt, `bin` (vor jedem Start anhand seines
-  SHA-256 geprüft; nichts wird aus einem temporären Ordner ausgeführt). Nur Ihr Konto kann darauf zugreifen, sodass jedes Konto
-  auf einem gemeinsam genutzten PC sein eigenes hat.
-- **Linux:** Das Gleiche, in `~/aGolden/aGoldenCapture`.
-- **Die .exe (oder AppImage) kann in jedem Ordner liegen** und Sie können sie jederzeit verschieben: Nichts hängt davon ab, wo sie sich befindet. Sie bewegt sich niemals
-  von selbst.
-- **Von einer früheren Version:** Ihre Einstellungen werden einmal von `%APPDATA%\aGoldenCapture` (Linux `~/.config/aGoldenCapture`) hierher verschoben;
-  der alte Ordner wird erst nach der Überprüfung der Kopie entfernt. Ein Ordner für Dateien, den eine frühere Version verwendet hat und der noch Dateien enthält, wird weiterhin verwendet (nichts bewegt sich von selbst). **Einstellungen → Dateien** zeigt diesen Ordner dann als *(älterer Standard, noch in Verwendung)* mit einer Schaltfläche **In den aGolden-Ordner verschieben**: Es wird gefragt, ob die Aufnahmen, die die App dort gespeichert hat, verschoben werden sollen
-  (**Verschieben** / **Dort belassen**; alles andere in diesem Ordner bleibt erhalten), und neue Aufnahmen werden dann in `Dateien` gespeichert.
-- **Schlüssel (Ihr Claude API-Schlüssel) werden verschlüsselt gespeichert:** Unter Windows mit dem eigenen Schutz von Windows für Ihr Konto (DPAPI), unter Linux im
-  System-Schlüsselbund (ohne Schlüsselbund: nur während der Ausführung der App, sodass Sie ihn beim nächsten Mal erneut eingeben müssen).
-  Ein Schlüssel, der in einer früheren Version im Klartext gespeichert wurde, wird beim ersten Lesen verschlüsselt.
+- **Windows:** Alles, was die App speichert, befindet sich in einem Ordner deines eigenen Windows-Kontos, `C:\Users\<you>\aGolden\aGoldenCapture`:
+  `Settings` (ihre Einstellungen, die Verlaufsliste, Entwürfe unvollendeter Bearbeitungen, deine AI-Keys, falls du welche hinzufügst, ihre Fehlerliste in `logs`, Sicherungskopien, die auf diesem Computer aufbewahrt werden), `extension` (nur, wenn der Full-Seiten-Schalter aktiviert ist), `Files` (deine Captures, es sei denn, du wählst in Einstellungen → Dateien einen anderen Ordner) und, falls die App ein Hilfsprogramm benötigt, `bin` (wird vor jedem Start anhand seines
+  SHA-256-Werts geprüft; es wird nichts aus einem temporären Ordner ausgeführt). Nur dein Konto kann ihn öffnen, daher hat jedes Konto
+  auf einem gemeinsam genutzten PC seinen eigenen.
+- **Linux:** dasselbe, in `~/aGolden/aGoldenCapture`.
+- **Die .exe (oder AppImage) kann in jedem beliebigen Ordner liegen** und kann jederzeit verschoben werden: nichts hängt davon ab, wo sie sich befindet. Sie wird nie
+  von selbst verschoben.
+- **Kommen von einer früheren Version:** ihre Einstellungen werden einmalig von `%APPDATA%\aGoldenCapture` (Linux `~/.config/aGoldenCapture`) hierher
+  verschoben; der alte Ordner wird erst entfernt, nachdem die Kopie geprüft wurde. Ein Dateien-Ordner, den eine frühere Version verwendet hat und der noch
+  Dateien enthält, wird weiterhin verwendet (nichts wird von selbst verschoben). **Einstellungen → Dateien** zeigt dann diesen Ordner als *(ältere Standard, noch
+  in Verwendung)* mit einer **In den aGolden-Ordner verschieben**-Schaltfläche an: Sie fragt, ob die Captures, die die App dort gespeichert hat,
+  verschoben werden sollen (**Verschieben** / **Wo sie sind lassen**; alles andere in diesem Ordner bleibt), und neue Captures gehen dann nach `Files`.
+- **Keys (deine AI-Keys) werden verschlüsselt gespeichert:** auf Windows mit dem eigenen Schutz deines Kontos (DPAPI), auf Linux im
+  System-Keyring (ohne Keyring: nur, während die App läuft, sodass du sie beim nächsten Mal erneut eingibst).
+  Eine, die eine frühere Version im Klartext gespeichert hat, wird beim ersten Lesen verschlüsselt.
 
-**Einstellungen → Dateien → Ändern…** wählt einen anderen Ordner aus; **Standard verwenden** kehrt zurück. Wenn Sie ihn ändern, fragt die App, ob die bereits gespeicherten Inhalte verschoben werden sollen: Nur die Aufnahmen, die sie dort gespeichert hat (die in ihrem Verlauf), werden verschoben; alles andere in diesem Ordner bleibt erhalten, und wenn sich nichts von ihr darin befindet, wird nichts abgefragt. Einstellungen → **Ordner dieser App** → **Öffnen** zeigt, wo sich die App selbst befindet.
+**Einstellungen → Dateien → Ändern…** wählt einen anderen Ordner; **Standard verwenden** kehrt zurück. Wenn du es änderst, fragt die App, ob das bereits Gespeicherte verschoben werden soll: nur die Captures, die sie dort gespeichert hat (die in ihrem Verlauf), werden verschoben; alles andere in diesem Ordner bleibt, und wenn es nichts Eigenes gibt, wird nichts gefragt. Einstellungen → **Ordner dieser App** → **Öffnen** zeigt, wo sich die App selbst befindet.
 
-## Was auf Ihrem Computer geschrieben wird
+## Was es auf Ihrem Computer schreibt
 
-Während die App ausgeführt wird, sucht sie etwa zweimal pro Sekunde in ihrem eigenen `Settings`-Ordner nach zwei kleinen Notizdateien: `quit.txt`, die von [aGoldenHub](https://github.com/SirGoldenTaco/agoldenhub-public) vor dem Aktualisieren, Deinstallieren oder Schließen der App oder von einer zweiten Kopie dieser App hinterlassen wird, wenn Sie dort **Force close** wählen (die geöffnete Kopie schließt sich dann auf normalem Weg), und `raise.txt`, die von aGoldenHub hinterlassen wird, wenn Sie dort auf die App klicken, während sie bereits geöffnet ist (sie wird in den Vordergrund gebracht). Die App löscht die Notiz und liest nichts daraus; sie löscht auch eine verbleibende Notiz beim Start. Nichts wird online gesendet.
+Während die App läuft, sucht sie etwa zweimal pro Sekunde nach zwei kleinen Notizdateien in ihrem eigenen `Einstellungen`-Ordner: `quit.txt`, die von [aGoldenHub](https://github.com/SirGoldenTaco/agoldenhub-public) zurückgelassen wird, bevor die App aktualisiert, deinstalliert oder geschlossen wird, oder von einer zweiten Kopie dieser App, wenn Sie deren **Force close** wählen (die offene Kopie wird dann auf die normale Weise beendet), und `raise.txt`, die von aGoldenHub zurückgelassen wird, wenn Sie die App dort anklicken, während sie bereits geöffnet ist (sie kommt dann in den Vordergrund). Die App löscht die Notiz und liest nichts daraus; sie löscht auch eine übrig gebliebene Notiz beim Start. Nichts wird online gesendet.
 
-Ihre Aufnahmen in C:\Users\<you>\aGolden\aGoldenCapture\Files (Linux: ~/aGolden/aGoldenCapture/Files; oder der von Ihnen gewählte Ordner; Screenshots nur, wenn **Keep it in the captures
-folder** aktiviert ist); in ihrem `Settings`-Ordner: ihre Einstellungen, die Historienliste, Entwürfe unvollendeter Bearbeitungen, Ihr
-Claude API-Schlüssel (nur, wenn Sie einen hinzufügen) und der Speicherort der von Ihnen mit "Datei auswählen…" gewählten Tools; während ein GIF oder eine Bearbeitung erstellt wird, ein
-temporärer Ordner, der nach Abschluss gelöscht wird; Tool-Downloads in einem .downloads-Ordner innerhalb des gemeinsamen aGolden-Tools-Ordners (nach jedem Download geleert).
+Ihre Aufnahmen in C:\Users\<you>\aGolden\aGoldenCapture\Dateien (Linux: ~/aGolden/aGoldenCapture/Dateien; oder der Ordner, den Sie auswählen; Screenshots nur, wenn **Keep it in the captures
+folder** aktiviert ist); in ihrem `Einstellungen`-Ordner: ihre Einstellungen, die Historienliste, Entwürfe unvollendeter Bearbeitungen, Ihre KI-Schlüssel (nur, wenn Sie welche hinzufügen), ihre Fehlerliste (`logs\errors.txt`) und der Speicherort der Werkzeuge, die Sie mit Datei auswählen… gewählt haben; während ein GIF oder eine Bearbeitung erstellt wird, ein eigener temporärer Ordner, der nach Abschluss gelöscht wird; Werkzeug-Downloads in einem .downloads-Ordner innerhalb des gemeinsamen aGolden-Werkzeugordners (nach jedem Download geleert).
 
-**Änderungen an Windows (Windows 11, nur mit Einstellungen → Hotkeys → Übernahme der Druck-Taste):** ein Wert in den Einstellungen Ihres Kontos, `HKEY_CURRENT_USER\Control Panel\Keyboard\PrintScreenKeyForSnippingEnabled`, der mit Windows' eigenem `reg.exe` auf 0 gesetzt wird. Der vorherige Wert wird gespeichert und beim Deaktivieren des Schalters, sowie durch Zurücksetzen und Deinstallieren wiederhergestellt. Wenn Sie die App manuell löschen, während der Schalter aktiviert ist, deaktivieren Sie ihn zuerst oder setzen Sie diesen Wert selbst zurück (Windows-Einstellungen → Barrierefreiheit → Tastatur → *Verwenden Sie die Druck-Taste zum Öffnen der Bildschirmaufnahme*).
+**Änderungen an Windows (Windows 11, nur mit Einstellungen → Hotkeys → Druck-Taste übernehmen aktiviert):** ein Wert in den Einstellungen Ihres eigenen Kontos, `HKEY_CURRENT_USER\Control Panel\Keyboard\PrintScreenKeyForSnippingEnabled`, auf 0 gesetzt mit Windows' eigenem `reg.exe`. Der vorherige Wert wird gespeichert und wiederhergestellt, wenn Sie den Schalter ausschalten, sowie durch Zurücksetzen und Deinstallation. Wenn Sie die App manuell löschen, während der Schalter aktiviert ist, schalten Sie ihn zuerst aus oder setzen Sie den Wert selbst zurück (Windows-Einstellungen → Barrierefreiheit → Tastatur → *Druck-Taste zum Öffnen der Bildschirmaufnahme verwenden*).
 
-**Programme, die es startet (neu):** `reg.exe` (nur für diesen Schalter: liest, setzt oder entfernt diesen einen Wert). Sein eigener Helfer teilt Windows auch mit, dass sich diese Einstellung geändert hat, sodass die Druck-Taste sofort folgt.
+**Programme, die es startet (neu):** `reg.exe` (nur für diesen Schalter: liest, setzt oder entfernt diesen einen Wert). Ihr eigener Helfer informiert Windows auch darüber, dass sich diese Einstellung geändert hat, sodass die Druck-Taste sofort reagiert.
 
-## Pop-ups und Befehlsfenster
+## Pop-ups and command windows
 
-Jede Frage und Nachricht erscheint in einem eigenen Pop-up-Fenster im Look der App. Ein Befehlsfenster wird nur in zwei Fällen angezeigt, und ein Pop-up-Fenster innerhalb der App informiert Sie vorher darüber, was passiert: während einer Aktualisierung (**Update auf v…**, **Erzwinge Update** oder **Sofort aktualisieren, wenn ich auf Nach Updates suchen drücke** – die eigene Eingabeaufforderung von Windows wartet, bis die App geschlossen ist, ersetzt die alte .exe-Datei durch die neue, öffnet die App erneut und schließt sich dann selbst) und für **App zurücksetzen** / **Deinstallieren** im Gefahrenbereich (es führt den Vorgang aus, sobald die App geschlossen wurde).
+Jede Frage und jede Meldung ist ein eigenes Pop-up der App mit eigenem Erscheinungsbild. Ein Befehlsfenster wird nur in zwei Fällen angezeigt, und ein Pop-up in der App sagt dies zuerst mit einer Beschreibung, was es tut: während ein Update installiert wird (**Update to v…**, **Force update** oder **Install right away when I press Check for updates**: Die eigene Eingabeaufforderung von Windows wartet darauf, dass die App geschlossen wird, legt die neue Version anstelle der alten .exe ab, öffnet die App erneut und schließt sich selbst) und für **Reset the app** / **Uninstall** im Danger zone (es beendet die Aufgabe, sobald die App geschlossen wurde).
 
-**Erzwungenes Schließen** (angeboten, wenn Sie eine zweite Kopie öffnen, während bereits eine geöffnet ist): Wenn die geöffnete Kopie als Administrator ausgeführt wird und Windows das Schließen verweigert, wird dies in einem Pop-up-Fenster angezeigt und Sie werden zuerst gefragt. Nur nach Bestätigung mit **Ja** startet die App einmalig Windows PowerShell ohne Fenster, um Windows nach Administratorrechten zu fragen (Windows zeigt eine eigene Abfrage an) und schließt diese Kopie; nichts anderes wird ausgeführt. **Nein** belässt alles beim Alten.
+**Force close** (wird angeboten, wenn eine zweite Kopie geöffnet wird, während bereits eine geöffnet ist): Wenn die geöffnete Kopie als Administrator ausgeführt wird und Windows das Schließen verweigert, sagt ein Pop-up dies und fragt zuerst. Erst nach **Yes** startet die App Windows PowerShell einmalig, ohne Fenster, um Windows um Administratorrechte zu bitten (Windows zeigt seine eigene Frage) und diese Kopie zu schließen; es wird nichts anderes ausgeführt. **No** lässt alles so, wie es ist.
 
-Die Frage **Beenden…?** (angezeigt, wenn **Vor dem Beenden fragen** aktiviert ist) verfügt über ein Kontrollkästchen **Nicht erneut fragen**: Wenn Sie dieses aktivieren und auf **Beenden** drücken, wird **Vor dem Beenden fragen** deaktiviert, und die Einstellungen können es wieder aktivieren. Kein anderes Pop-up-Fenster verfügt über ein solches Kontrollkästchen; der Gefahrenbereich und alles, was Dateien verschiebt oder löscht, fragen jedes Mal.
+Die Frage **Quit …?** (wird angezeigt, wenn **Ask before quitting** aktiviert ist) hat ein **Don't ask again**-Kästchen: Wenn man es anhakt und **Quit** drückt, wird **Ask before quitting** deaktiviert, und Einstellungen aktiviert es wieder. Kein anderes Pop-up hat ein solches Kästchen; die Danger zone und alles, was Dateien verschiebt oder löscht, fragt jedes Mal.
 
-## Überprüfen Sie es selbst
+## Selbst prüfen
 
-- **Der Code:** alles, was die App ausführt, befindet sich in diesem Repository (`desktop/` und `web/`).
-- **Erstellt von GitHub:** jede Version wird von GitHub Actions aus diesem Code ([`.github/workflows/build.yml`](.github/workflows/build.yml)) auf den eigenen Maschinen von GitHub (Windows und Linux) erstellt; nichts wird manuell hochgeladen. Jede Version nennt den Commit und verlinkt zum genauen Build.
-- **Signierte Bestätigungen:** GitHub signiert einen Datensatz, der angibt, welcher Build welche Datei erstellt hat. Mit der [GitHub CLI](https://cli.github.com):
+- **Der Code:** Alles, was die App ausführt, befindet sich in diesem Repository (`desktop/` und `web/`).
+- **Von GitHub erstellt:** Jede Version wird von GitHub Actions aus diesem Code ([`.github/workflows/build.yml`](.github/workflows/build.yml)) auf den eigenen Maschinen von GitHub (Windows und Linux) erstellt; nichts wird manuell hochgeladen. Jede Version benennt den Commit und verlinkt auf den exakten Build.
+- **Signierte Attestationen:** GitHub signiert einen Nachweis darüber, welcher Build jede Datei erstellt hat. Mit der [GitHub CLI](https://cli.github.com):
 
   ```
   gh attestation verify aGoldenCapture.exe -R SirGoldenTaco/agoldencapture-public
   gh attestation verify aGoldenCapture.AppImage -R SirGoldenTaco/agoldencapture-public
   ```
 
-- **SHA-256 und VirusTotal:** Jede Version listet den SHA-256-Hash jeder Datei auf und verlinkt zum VirusTotal-Scan (ca. 70 Antiviren-Engines).
-- **Kein Log-Server:** Die App hat keine Adresse, an die Protokolle oder Berichte gesendet werden.
+- **SHA-256 und VirusTotal:** Jede Version listet die SHA-256-Prüfsumme jeder Datei auf und verlinkt deren VirusTotal-Scan (ca. 70 Antiviren-Engines).
+- **Kein Log-Server:** Die App verfügt über keine Adresse, an die Logs oder Berichte gesendet werden.
 
 ## Entfernen
 
-> ⚠️ **App zurücksetzen** und **Deinstallieren** können nicht rückgängig gemacht werden: Sie löschen Ihren Erfassungsverlauf, Entwürfe unvollendeter Bearbeitungen und deren Einstellungen, einschließlich Ihres Claude API-Schlüssels. **Gespeicherte Dateien bleiben** erhalten, es sei denn, Sie aktivieren das Kontrollkästchen unten.
+> ⚠️ **App zurücksetzen** und **Deinstallieren** sind nicht rückgängig zu machen: Sie löschen Ihren Aufnahmeverlauf, Entwürfe unvollendeter Bearbeitungen sowie die Einstellungen, einschließlich Ihres Claude-API-Schlüssels. **Von Ihnen gespeicherte Dateien bleiben erhalten**, es sei denn, Sie aktivieren das Kästchen unten.
 
-**In der App:** Einstellungen → **Gefahrenbereich** (dunkelrot, zusammengeklappt, bis Sie ihn öffnen). Drücken Sie dreimal auf eine Schaltfläche, dann fragt die App noch einmal nach und zeigt genau an, was gelöscht und was beibehalten wird; nichts passiert, bis Sie Ja sagen.
+**Aus der App:** Einstellungen → **Gefahrenzone** (dunkelrot, eingeklappt, bis Sie sie öffnen). Drücken Sie eine Schaltfläche 3-mal, dann fragt die App noch einmal nach und zeigt genau an, was gelöscht und was behalten wird; es passiert nichts, es sei denn, Sie sagen Ja.
 
-- **App zurücksetzen** leert ihren `Settings`-Ordner und öffnet ihn erneut.
-- **Deinstallieren** entfernt ihre `Settings`- und `bin`-Ordner, ihre Verknüpfungen und beim Start von Windows (Linux: bei der Anmeldung), und zeigt Ihnen dann,
-  wo sich die .exe-Datei befindet (sie wird ebenfalls gelöscht, aber nur, wenn sie sich im Ordner der App befindet; andernfalls löschen Sie sie selbst).
-  **Gespeicherte Aufnahmen bleiben** erhalten, es sei denn, Sie aktivieren **Auch meine gespeicherten Dateien löschen (N Dateien, X MB)** (standardmäßig deaktiviert). Ein Ordner, den Sie selbst ausgewählt haben, bleibt immer erhalten. Der Ordner der App wird nur gelöscht, wenn sich nichts mehr darin befindet.
-- Beides setzt die Windows-Einstellung *Verwende die Druck-Taste, um den Bildschirmausschnitt zu öffnen* zurück, falls die App sie geändert hat.
+- **App zurücksetzen** leert den `Settings`-Ordner und öffnet ihn erneut.
+- **Deinstallieren** entfernt `Settings` und `bin`, die Verknüpfungen sowie das Starten mit Windows (Linux: bei der Anmeldung) und teilt Ihnen mit, wo sich die .exe befindet (sie wird nur gelöscht, wenn sie sich im App-Ordner befindet; andernfalls löschen Sie sie selbst). **Von Ihnen gespeicherte Aufnahmen bleiben erhalten**, es sei denn, Sie aktivieren **Auch meine gespeicherten Dateien löschen (N Dateien, X MB)** (anfänglich nicht aktiviert). Ein Ordner, den Sie selbst ausgewählt haben, bleibt immer erhalten. Der App-Ordner wird nur entfernt, wenn nichts mehr darin enthalten ist.
+- Beide Funktionen stellen zunächst die Windows-Einstellung *Druck-Taste übernehmen zum Öffnen der Bildschirmaufnahme* wieder her, falls die App sie geändert hat.
 
 **Manuell:**
 
-**Windows:** Schließen Sie sie (auch aus dem Infobereich) und löschen Sie `aGoldenCapture.exe` dort, wo Sie sie abgelegt haben, dann `C:\Users\<you>\aGolden\aGoldenCapture`
-(ihr `Files`-Ordner enthält, was Sie gespeichert haben: behalten Sie ihn, wenn Sie ihn möchten). Wenn Sie *Beim Start von Windows starten* aktiviert haben, deaktivieren Sie es zuerst. Wenn Sie *Druck-Taste übernehmen* aktiviert haben, deaktivieren Sie es zuerst ebenfalls. Tools, die Sie mit *Holen Sie es sich* erhalten haben, befinden sich in `%LOCALAPPDATA%\aGolden tools` (andere aGolden-Apps verwenden sie ebenfalls: löschen Sie sie nur, wenn keine sie benötigt).
+**Windows:** Schließen Sie die App (auch aus dem Systembereich) und löschen Sie `aGoldenCapture.exe`, wo auch immer Sie sie abgelegt haben, dann `C:\Users\<you>\aGolden\aGoldenCapture` (der `Files`-Ordner enthält Ihre gespeicherten Daten: behalten Sie ihn, wenn Sie ihn benötigen). Wenn Sie *Mit Windows starten* aktiviert haben, deaktivieren Sie es zuerst. Wenn Sie *Druck-Taste übernehmen* aktiviert haben, deaktivieren Sie es ebenfalls zuerst. Werkzeuge, die Sie mit *Holen* erhalten haben, befinden sich in `%LOCALAPPDATA%\aGolden tools` (andere aGolden-Apps nutzen sie ebenfalls: löschen Sie es nur, wenn keine App sie benötigt).
 
-**Linux:** Schließen Sie sie (auch aus dem Infobereich) und löschen Sie `aGoldenCapture.AppImage`, dann `~/aGolden/aGoldenCapture`. Wenn Sie *Beim Anmelden starten* aktiviert haben,
-deaktivieren Sie es zuerst (oder löschen Sie seine Datei in `~/.config/autostart`). Ein Schlüssel, der in Ihrem System-Schlüsselbund gespeichert ist, bleibt dort, bis Sie ihn mit der Schlüsselbund-App Ihres Desktops entfernen. Tools befinden sich in `~/.local/share/aGolden tools`.
+**Linux:** Schließen Sie die App (auch aus dem Systembereich) und löschen Sie `aGoldenCapture.AppImage`, dann `~/aGolden/aGoldenCapture`. Wenn Sie *Beim Anmelden starten* aktiviert haben, deaktivieren Sie es zuerst (oder löschen Sie die Datei in `~/.config/autostart`). Ein Schlüssel, der in Ihrem System-Schlüsselbund gespeichert ist, bleibt dort, bis Sie ihn mit der Schlüsselbund-App Ihres Desktops entfernen. Werkzeuge befinden sich in `~/.local/share/aGolden tools`.
 
 ## Lizenzen
 
-ffmpeg und gifski sind nicht Teil der App: Sie erhalten sie selbst von ihren jeweiligen Entwicklern unter deren jeweiligen Lizenzen (ffmpeg: GPL in BtbN's Builds; gifski: AGPL-3.0). Die Lizenzdatei eines Tools wird neben ihm im Ordner der App gespeichert, wenn sein
-Download eine Lizenzdatei enthält.
+ffmpeg und gifski sind nicht Teil der App: Du erhältst sie selbst, direkt von den jeweiligen Entwicklern, unter deren eigenen Lizenzen
+(ffmpeg: GPL in BtbNs Builds; gifski: AGPL-3.0). Die Lizenzdatei eines Tools wird im App-Ordner neben dem Tool abgelegt, sofern
+der Download eine solche enthält.
 
-## Was hat sich geändert
+## Was sich geändert hat
 
 Siehe [CHANGELOG.md](CHANGELOG.md).
 
 ## Lizenz
 
-MIT, siehe [LICENSE](LICENSE) (ffmpeg und gifski haben ihre eigenen Lizenzen, siehe oben). Ein Hobbyprojekt, das wie es ist bereitgestellt wird, ohne jegliche Garantie.
+MIT, siehe [LICENSE](LICENSE) (ffmpeg und gifski haben eigene, oben). Ein Hobbyprojekt, bereitgestellt wie es ist, ohne Gewährleistung.

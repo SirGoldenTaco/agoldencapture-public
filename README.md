@@ -16,10 +16,15 @@ computer: nothing is uploaded.
   layers, undo and redo. Then Save, Save as, Copy, or Pin (keeps it on top of everything).
 - **The video / GIF editor:** cut a recording into parts, remove or reorder them, crop, size, speed, reverse, with or
   without sound, then save an MP4 or a GIF copy (the original is never changed).
-- **History** lists everything captured on this computer, with Drafts for edits you saved to finish later.
-- **✨ Claude** (optional, off: Settings → Claude, with your own Claude API key): in the editor, copy the text in a
-  picture, translate it, explain it, name it, or **Hide personal info** (blurs names, emails, numbers and faces it finds).
-  You pay Anthropic for it, per request.
+- **History** lists everything captured on this computer, with Drafts for edits you saved to finish later. **Search the words in my screenshots** (Windows, off): Windows' own text recognition reads each picture once, on this computer, so History's search finds them by what they show.
+- **Scrolling capture (Windows):** pick an area, press Start, and the app turns the mouse wheel over it by itself and joins the views into one tall picture (it never sends keys or clicks).
+- **Full screen:** all screens in one picture, or the monitor you pick (or the one the mouse is on).
+- **Recordings:** your microphone (mixed with the computer's sound) and your webcam in a round bubble, both off; move and resize the recording zone.
+- **Make it pretty** (a background, room around it, rounded corners, a shadow, a frame) and **Point out** (a spotlight, a magnifier) in the editor.
+- **Full page (Brave and other Chromium browsers, off):** a browser extension draws a whole web page and hands it to the app. Settings → Browser extension (Full page) → **Let the browser extension hand pages to the app** starts off; on, the app writes the extension into `C:\Users\<you>\aGolden\aGoldenCapture\extension` and listens on this computer only (`127.0.0.1`, ports 47613–47616 or a free one), taking a picture only from the extension with the key the app gave it. You load it yourself (brave://extensions → Developer mode → Load unpacked).
+- **Backup (optional, off):** copies of this app's settings in the places you pick: a folder (OneDrive, Google Drive and Dropbox folders work too), a USB key, or WebDAV / Nextcloud (an address you type). Your keys go in a copy only when you lock it with a password (AES-256-GCM).
+- **Settings → Logs:** the app keeps a short list of its own errors on this computer only (`Settings\logs\errors.txt`, at most 512 KB); nothing is sent. **Export my logs** saves a copy with your user name, this computer's name, your home folder, email and internet addresses and keys taken out, and shows it before you save it.
+- **✨ AI (optional, off: Settings → AI/Internet starts at Off).** In the editor: copy the text in a picture, translate it, explain it, name it, or **Hide personal info** (blurs names, emails, numbers and faces it finds). Who answers is your pick: **Claude** (your own key, `api.anthropic.com`), **OpenRouter** (your own key, `openrouter.ai`; free models are run by providers that may keep what you send, and the card says so), **Other service** (any OpenAI-compatible address and key you type) or **On this PC** (Ollama at `127.0.0.1:11434`: nothing leaves your computer). Each card says where it goes and what is sent.
 - **AI stays out of sight until you want it.** Settings → **Show AI features** starts off: until you turn it on, nothing about AI shows anywhere in the app, every AI setting is off, and nothing is ever sent to an AI.
 - **Nothing is switched on at first.** Every switch in Settings starts off, and no hotkey is set: choose yours in
   Settings → Hotkeys (for example `Ctrl+PrintScreen` for a region).
@@ -120,8 +125,9 @@ recordings never leave your computer. **Text from the screen** uses Windows' own
 uses a QR reader inside the app: both work on your computer only and never go online (a QR code holding a link only
 opens it if you click its notification).
 
-- **✨ Claude** (only if you turn it on, add your key, and use it in the editor): the picture in the editor (made
-  smaller) and what you asked go to Anthropic's API with your key.
+- **✨ AI** (only if you pick one, add its key, and use it in the editor): the picture in the editor (made smaller) and what you asked go to the AI you picked: `api.anthropic.com` (Claude), `openrouter.ai` (OpenRouter), the address you typed (Other service), or nowhere off this computer (On this PC, `127.0.0.1:11434`). **Test** and **Refresh** ask that service for its list of models.
+- **Backup to WebDAV / Nextcloud (only if you add that place):** the settings copy goes to the address you typed, with the user name and app password you gave.
+- **Full page:** not the internet: with its switch on, the app listens on `127.0.0.1` for the extension in your own browser, on this computer only.
 - **Get it** (only when you press it and say yes): asks that tool's GitHub release page (api.github.com) for the newest
   version, then downloads that one file.
 - **Check for updates:** asks this repository's Releases page for the newest version.
@@ -133,7 +139,7 @@ opens it if you click its notification).
 ## Where it keeps things
 
 - **Windows:** everything the app keeps is in one folder of your own Windows account, `C:\Users\<you>\aGolden\aGoldenCapture`:
-  `Settings` (its settings, the history list, drafts of unfinished edits, your Claude API key if you add one), `Files` (your captures, unless you pick another folder in Settings → Files) and, if the app needs a helper program, `bin` (checked against its
+  `Settings` (its settings, the history list, drafts of unfinished edits, your AI keys if you add any, its error list in `logs`, backup copies kept on this computer), `extension` (only with the Full page switch on), `Files` (your captures, unless you pick another folder in Settings → Files) and, if the app needs a helper program, `bin` (checked against its
   SHA-256 before every start; nothing is run from a temporary folder). Only your account can open it, so each account
   on a shared PC has its own.
 - **Linux:** the same, in `~/aGolden/aGoldenCapture`.
@@ -144,7 +150,7 @@ opens it if you click its notification).
   files keeps being used (nothing moves by itself). **Settings → Files** then shows that folder as *(older default, still
   in use)* with a **Move to the aGolden folder** button: it asks whether to move the captures the app saved there
   (**Move them** / **Leave them where they are**; anything else in that folder stays), and new captures then go to `Files`.
-- **Keys (your Claude API key) are kept encrypted:** on Windows with Windows' own protection for your account (DPAPI), on Linux in the
+- **Keys (your AI keys) are kept encrypted:** on Windows with Windows' own protection for your account (DPAPI), on Linux in the
   system keyring (without a keyring: only while the app runs, so you enter it again next time).
   One an earlier version kept in plain text is encrypted the first time it's read.
 
@@ -156,7 +162,7 @@ While the app runs, it looks about twice a second for two small note files in it
 
 Your captures in C:\Users\<you>\aGolden\aGoldenCapture\Files (Linux: ~/aGolden/aGoldenCapture/Files; or the folder you choose; screenshots only when **Keep it in the captures
 folder** is on); in its `Settings` folder: its settings, the history list, drafts of unfinished edits, your
-Claude API key (only if you add one), and where the tools you chose with Choose a file… are; while a GIF or an edit is being made, a
+AI keys (only if you add any), its error list (`logs\errors.txt`), and where the tools you chose with Choose a file… are; while a GIF or an edit is being made, a
 temporary folder of its own, deleted when it's done; tool downloads in a .downloads folder inside the shared aGolden tools folder (emptied after each one).
 
 **Changes to Windows (Windows 11, only with Settings → Hotkeys → Take over the Print screen key on):** one value in your own account's settings, `HKEY_CURRENT_USER\Control Panel\Keyboard\PrintScreenKeyForSnippingEnabled`, set to 0 with Windows' own `reg.exe`. What it was before is kept and put back when you turn the switch off, and by Reset and Uninstall. If you delete the app by hand while the switch is on, turn it off first, or set that value back yourself (Windows Settings → Accessibility → Keyboard → *Use the Print screen key to open screen capture*).

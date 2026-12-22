@@ -29,7 +29,7 @@
   // stretched too, and the crosshair would sit lower than the mouse.
   function layout() { dpr = window.devicePixelRatio || 1; W = innerWidth; H = innerHeight; c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
   layout();
-  hint.textContent = mode === "color" ? "Click a colour to copy it · Esc to cancel" : mode === "record" ? "Drag the area to record, or click a window · click empty space for the whole screen · Esc to cancel" : "Drag to select, or click a window · Esc to cancel";
+  hint.textContent = mode === "color" ? "Click a colour to copy it · Esc to cancel" : mode === "scroll" ? "Drag the part that scrolls, or click a window · Esc to cancel" : mode === "record" ? "Drag the area to record, or click a window · click empty space for the whole screen · Esc to cancel" : "Drag to select, or click a window · Esc to cancel";
   // the frozen screen, also kept at full size to read pixels for the magnifier
   const img = new Image();
   await new Promise((r) => { img.onload = r; img.onerror = r; img.src = "data:image/jpeg;base64," + init.image; });

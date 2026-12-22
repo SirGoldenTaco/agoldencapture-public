@@ -40,32 +40,51 @@
       catch (e) { tried.push(name + ": " + String((e && e.message) || e)); }
     }
     if (!src) throw new Error(tried.join("; "));
-    let stream = src, timer = 0;
+    let stream = src, timer = 0, begun = false, setCrop = null;
+    // your microphone and a round webcam bubble (owner 12-10; both off at first, Settings → Recording)
+    let mic = null, cam = null, camV = null;
+    if (init.mic) { try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false }); } catch (e) { window.rec.note("microphone: " + ((e && e.message) || e)); } }
+    if (init.cam) { try { cam = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }); camV = document.createElement("video"); camV.muted = true; camV.srcObject = cam; await camV.play(); } catch (e) { cam = null; camV = null; window.rec.note("webcam: " + ((e && e.message) || e)); } }
+    if (camV && !init.crop) init.crop = { x: 0, y: 0, w: init.screen.w, h: init.screen.h };      // the bubble is drawn on the picture, so the whole screen goes through the canvas too
+    const bubble = (g, w, h) => { if (!camV || !camV.videoWidth) return; const d = Math.round(Math.min(w, h) * 0.24), m = Math.round(d * 0.12), cx = w - m - d / 2, cy = h - m - d / 2, s = Math.min(camV.videoWidth, camV.videoHeight);
+      g.save(); g.beginPath(); g.arc(cx, cy, d / 2, 0, Math.PI * 2); g.clip(); g.translate(cx, cy); g.scale(-1, 1);       // mirrored, like a mirror
+      g.drawImage(camV, (camV.videoWidth - s) / 2, (camV.videoHeight - s) / 2, s, s, -d / 2, -d / 2, d, d); g.restore();
+      g.beginPath(); g.arc(cx, cy, d / 2, 0, Math.PI * 2); g.lineWidth = Math.max(3, d * 0.025); g.strokeStyle = "#e3b341"; g.stroke(); };
     if (init.crop) {
       const v = document.getElementById("v"), c = document.getElementById("c");
       v.srcObject = new MediaStream(src.getVideoTracks()); await v.play();
       const kx = v.videoWidth / init.screen.w, ky = v.videoHeight / init.screen.h;
-      const sx = Math.round(init.crop.x * kx), sy = Math.round(init.crop.y * ky);
-      const sw = Math.max(2, Math.round(init.crop.w * kx) & ~1), sh = Math.max(2, Math.round(init.crop.h * ky) & ~1);      // even sizes: video encoders need them
-      c.width = sw; c.height = sh;
+      let sx = 0, sy = 0, sw = 2, sh = 2;
+      // the zone can be moved at any time and resized until ▶ (the video's size is fixed once it starts)
+      setCrop = (z) => { sx = Math.round(z.x * kx); sy = Math.round(z.y * ky); if (!begun) { sw = Math.max(2, Math.round(z.w * kx) & ~1); sh = Math.max(2, Math.round(z.h * ky) & ~1); c.width = sw; c.height = sh; } };      // even sizes: video encoders need them
+      setCrop(init.crop);
       const g = c.getContext("2d", { alpha: false });
-      const paint = () => g.drawImage(v, sx, sy, sw, sh, 0, 0, sw, sh);
+      const paint = () => { g.drawImage(v, sx, sy, sw, sh, 0, 0, sw, sh); bubble(g, sw, sh); };
       paint(); timer = setInterval(paint, 1000 / fps);
       stream = c.captureStream(fps);
       for (const t of src.getAudioTracks()) stream.addTrack(t);
     }
+    if (mic && mic.getAudioTracks().length) {          // the computer's sound and your voice, mixed into one track
+      const sys = stream.getAudioTracks(), ac = new AudioContext(), dest = ac.createMediaStreamDestination();
+      if (sys.length) ac.createMediaStreamSource(new MediaStream(sys)).connect(dest);
+      ac.createMediaStreamSource(mic).connect(dest);
+      stream = new MediaStream(stream.getVideoTracks().concat(dest.stream.getAudioTracks()));
+    }
     const types = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];
     used = types.find((t) => MediaRecorder.isTypeSupported(t)) || "";
-    const px = init.crop ? document.getElementById("c").width * document.getElementById("c").height : init.screen.w * init.screen.h * init.scale * init.scale;
-    const mr = new MediaRecorder(stream, { mimeType: used || undefined, videoBitsPerSecond: (() => { const q = { small: [0.05, 1e6, 8e6], balanced: [0.11, 2e6, 24e6], high: [0.2, 4e6, 50e6], best: [0.35, 8e6, 100e6] }[init.quality] || [0.11, 2e6, 24e6]; return Math.round(Math.max(q[1], Math.min(q[2], px * fps * q[0]))); })(), audioBitsPerSecond: 160000 });
-    let pending = Promise.resolve();
-    mr.ondataavailable = (e) => { if (e.data && e.data.size) pending = pending.then(() => e.data.arrayBuffer()).then((b) => window.rec.chunk(b)).catch(() => {}); };
-    mr.onerror = (e) => fail(e.error || "The recorder stopped.");
-    mr.onstop = async () => { clearInterval(timer); await pending; for (const t of src.getTracks()) t.stop(); window.rec.state("stopped", { mime: mr.mimeType || used }); };
-    src.getVideoTracks()[0].onended = () => { if (mr.state !== "inactive") mr.stop(); };
-    let begun = false;
-    window.rec.onCmd((cmd) => { try { if (cmd === "go" && !begun) { begun = true; mr.start(1000); window.rec.state("started", { mime: used }); } else if (cmd === "stop" && mr.state !== "inactive") mr.stop(); else if (cmd === "pause" && mr.state === "recording") mr.pause(); else if (cmd === "resume" && mr.state === "paused") mr.resume(); } catch (e) { fail(e); } });
-    window.rec.state("ready", { mime: used });
+    const px = () => (init.crop ? document.getElementById("c").width * document.getElementById("c").height : init.screen.w * init.screen.h * init.scale * init.scale);
+    // made when ▶ is pressed, so its quality follows the zone's final size
+    let mr = null;
+    const makeMr = () => { mr = new MediaRecorder(stream, { mimeType: used || undefined, videoBitsPerSecond: (() => { const q = { small: [0.05, 1e6, 8e6], balanced: [0.11, 2e6, 24e6], high: [0.2, 4e6, 50e6], best: [0.35, 8e6, 100e6] }[init.quality] || [0.11, 2e6, 24e6]; return Math.round(Math.max(q[1], Math.min(q[2], px() * fps * q[0]))); })(), audioBitsPerSecond: 160000 });
+      let pending = Promise.resolve();
+      mr.ondataavailable = (e) => { if (e.data && e.data.size) pending = pending.then(() => e.data.arrayBuffer()).then((b) => window.rec.chunk(b)).catch(() => {}); };
+      mr.onerror = (e) => fail(e.error || "The recorder stopped.");
+      mr.onstop = async () => { clearInterval(timer); await pending; for (const t of src.getTracks()) t.stop(); for (const x of [mic, cam]) if (x) x.getTracks().forEach((t) => t.stop()); window.rec.state("stopped", { mime: mr.mimeType || used }); };
+      src.getVideoTracks()[0].onended = () => { if (mr.state !== "inactive") mr.stop(); };
+    };
+    window.rec.onCmd((cmd, d) => { try { if (cmd === "crop" && setCrop && d) setCrop(d); else if (cmd === "mute" || cmd === "unmute") { for (const t of stream.getAudioTracks()) t.enabled = cmd === "unmute"; }
+      else if (cmd === "go" && !begun) { begun = true; makeMr(); mr.start(1000); window.rec.state("started", { mime: used }); } else if (!mr) { if (cmd === "stop") window.rec.state("stopped", { mime: used }); } else if (cmd === "stop" && mr.state !== "inactive") mr.stop(); else if (cmd === "pause" && mr.state === "recording") mr.pause(); else if (cmd === "resume" && mr.state === "paused") mr.resume(); } catch (e) { fail(e); } });
+    window.rec.state("ready", { mime: used, sound: stream.getAudioTracks().length > 0 });
   } catch (e) { fail(e); }
 })();
 </script>

@@ -3,13 +3,13 @@
  * them. */
 "use strict";
 const DESK = !!(window.native && window.native.cap);
-const cap = (name, args) => window.native.cap(name, args || {});
+const cap = (name, args) => DESK ? window.native.cap(name, args || {}) : Promise.reject(new Error("Needs Windows."));      // on the phone: refused, never thrown (12-19: a start-up call stopped the phone page since 12-17)
 // Everything on this computer: nothing is uploaded and there's no sign-in; Record GIF and the video / GIF editor work
 // here (desktop/media-engine.js, Settings → Tools); ✨ Claude only with your own key, when switched on.
 const LOCAL = !!(window.APPCFG && APPCFG.local && DESK && window.native.media);
 const KIND = { image: "Pictures", video: "Videos", gif: "GIFs", text: "Text", draft: "Drafts" };
 const ACTIONS = [
-  ["region", "⛶", "Region", "Drag an area, or click a window"], ["fixed", "⬚", "Set region", "The same area every time, no dragging"], ["window", "🗔", "Active window", "The window you're using"], ["full", "🖥️", "Full screen", "The monitor the mouse is on"],
+  ["region", "⛶", "Region", "Drag an area, or click a window"], ["fixed", "⬚", "Set region", "The same area every time, no dragging"], ["window", "🗔", "Active window", "The window you're using"], ["full", "🖥️", "Full screen", "The monitor the mouse is on"], ["scroll", "📃", "Scrolling capture", "Scrolls an area by itself into one tall picture"],
   ["record", "⏺", "Record video", "MP4 of an area or the screen"], ["gif", "🎞️", "Record GIF", "Made on this computer"], ["color", "🎨", "Pick a colour", "Copies its code"],
   ["ocr", "🔤", "Text from screen", "Copies the text in an area"], ["qr", "▣", "Read a QR code", "Copies what it says"],
 ];
@@ -27,22 +27,36 @@ async function copyText(text) {
    Your copy: ticked at first; public copies: not ticked (MADE_DEFAULT false). */
 const MADE = { app: "aGoldenCapture", link: "github.com/SirGoldenTaco/agoldencapture-public" }, MADE_DEFAULT = false;
 const madeOn = () => { try { const v = localStorage.getItem("agMadeWith"); return v == null ? MADE_DEFAULT : v === "1"; } catch (e) { return MADE_DEFAULT; } };
-const madeSet = (on) => { try { localStorage.setItem("agMadeWith", on ? "1" : "0"); } catch (e) {} };
+const madeSet = (on) => { try { localStorage.setItem("agMadeWith", on ? "1" : "0"); } catch (e) {}
+  for (const id of ["sMadeWith"]) { const i = document.getElementById(id); if (i) i.checked = on; }
+  const bx = document.querySelector("#agMadeBox input"); if (bx) bx.checked = on; };      // Settings → Sharing and the tick box stay the same
 const madeLine = () => "Made with " + MADE.app + " · " + MADE.link;
 const madeText = (t) => madeOn() ? String(t).replace(/\s+$/, "") + "\n\n" + madeLine() : t;
-/* the line in a small dark box in the bottom-right corner of a picture */
+/* the line on a small plate in the bottom-right corner of a picture, in the app's own look */
 async function madeStamp(blob, type) {
   if (!madeOn() || !blob || (blob.type && !/^image\/(png|jpeg|webp)$/.test(blob.type))) return blob;   // pictures only (an animated GIF or a video is left as it is)
   const bm = await createImageBitmap(blob), c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height;
   const g = c.getContext("2d"); g.drawImage(bm, 0, 0);
-  const t = madeLine(); let fs = Math.max(10, Math.round(Math.min(c.width, c.height) * 0.022)), w;
-  const set = () => { g.font = "600 " + fs + "px system-ui,'Segoe UI',Roboto,sans-serif"; w = g.measureText(t).width; };
-  set(); while (w + fs * 2 > c.width && fs > 7) { fs--; set(); }
-  const pad = Math.round(fs * 0.45), x = c.width - w - pad * 3, y = c.height - fs - pad * 3;
-  g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(x, y, w + pad * 2, fs + pad * 2);
-  g.fillStyle = "rgba(255,255,255,.92)"; g.textBaseline = "top"; g.fillText(t, x + pad, y + pad + 1);
+  // In the app's own look (owner 12-09): a dark plate with a gold edge, the app's icon, its name in white and gold as in the
+  // top bar, then the link, dimmer.
+  const m = /^a(Golden)(.*)$/.exec(MADE.app), GOLD = "#e3b341", F = "system-ui,'Segoe UI',Roboto,sans-serif";
+  const parts = (fs) => [["Made with ", "500 " + fs + "px " + F, "rgba(255,255,255,.78)"]].concat(m ? [["a", "800 " + fs + "px " + F, "#fff"], [m[1], "800 " + fs + "px " + F, GOLD], [m[2], "800 " + fs + "px " + F, "#fff"]] : [[MADE.app, "800 " + fs + "px " + F, "#fff"]], [["  ·  ", "500 " + fs + "px " + F, "rgba(227,179,65,.75)"], [MADE.link, "500 " + Math.round(fs * 0.92) + "px " + F, "rgba(255,255,255,.72)"]]);
+  let fs = Math.max(10, Math.round(Math.min(c.width, c.height) * 0.024)), P, w;
+  const set = () => { P = parts(fs); w = 0; for (const p of P) { g.font = p[1]; p[3] = g.measureText(p[0]).width; w += p[3]; } };
+  set(); while (w + fs * 4 > c.width && fs > 7) { fs--; set(); }
+  // the app's icon from the top bar when the page has one; else a small gold-edged tile
+  let ic = null; try { const el = document.querySelector("#agname img, #agname svg"); if (el) { const src = el.tagName === "IMG" ? el.src : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(el)); const im = new Image(); im.src = src; await im.decode(); ic = im; } } catch (e) { ic = null; }
+  const pad = Math.round(fs * 0.55), isz = Math.round(fs * 1.35), gap = Math.round(fs * 0.45), h = isz + pad * 2, W = pad + isz + gap + w + pad * 1.4, mrg = Math.round(fs * 0.7);
+  const x = c.width - W - mrg, y = c.height - h - mrg, r = Math.round(h * 0.28);
+  const rr = (X, Y, Wd, Ht, R) => { g.beginPath(); g.moveTo(X + R, Y); g.arcTo(X + Wd, Y, X + Wd, Y + Ht, R); g.arcTo(X + Wd, Y + Ht, X, Y + Ht, R); g.arcTo(X, Y + Ht, X, Y, R); g.arcTo(X, Y, X + Wd, Y, R); g.closePath(); };
+  rr(x, y, W, h, r); g.fillStyle = "rgba(12,13,16,.86)"; g.fill(); g.lineWidth = Math.max(1, fs / 12); g.strokeStyle = "rgba(227,179,65,.85)"; g.stroke();
+  const ix = x + pad, iy = y + pad;
+  if (ic) { try { g.drawImage(ic, ix, iy, isz, isz); } catch (e) { ic = null; } }
+  if (!ic) { rr(ix, iy, isz, isz, isz * 0.24); g.fillStyle = "#1a150c"; g.fill(); g.lineWidth = Math.max(1, fs / 10); g.strokeStyle = GOLD; g.stroke(); g.fillStyle = GOLD; g.font = "800 " + Math.round(isz * 0.62) + "px " + F; g.textBaseline = "middle"; g.textAlign = "center"; g.fillText("a", ix + isz / 2, iy + isz / 2 + 1); g.textAlign = "left"; }
+  let tx = ix + isz + gap; g.textBaseline = "middle"; g.textAlign = "left";
+  for (const p of P) { g.font = p[1]; g.fillStyle = p[2]; g.fillText(p[0], tx, y + h / 2 + 1); tx += p[3]; }
   const out = type || blob.type || "image/png";
-  return await new Promise((r) => c.toBlob((b) => r(b || blob), out, 0.92));
+  return await new Promise((r2) => c.toBlob((b) => r2(b || blob), out, 0.92));
 }
 /* the tick box, put after a row of share buttons */
 function madeBox(after) {
@@ -55,6 +69,15 @@ function madeBox(after) {
 }
 /** Record GIF: the recording becomes a GIF on this computer. */
 const makeGif = (it, opt) => makeGifHere(it, opt);
+/** Before something that needs a tool starts: is it on this computer? If not, the pop-up (Go to Settings → Tools / Not
+    now) and nothing starts. */
+async function needs(feature, key, name) {
+  let list = []; try { list = await window.native.tools(); } catch (e) { return true; }      // can't tell: the work says it itself
+  const t = (list || []).find((x) => x.key === key);
+  if (!t || t.path) return true;
+  if (window.agNeedTool) await window.agNeedTool(feature, name || t.name || key, key); else toast(feature + " needs " + (name || key) + ": Settings → Tools.", true, 9000);
+  return false;
+}
 /** On this computer: the recording becomes a GIF here (ffmpeg, and gifski when it's there). */
 async function makeGifHere(it, opt) {
   if (!(await needs("Making the GIF", "ffmpeg", "ffmpeg"))) { toast("The recording is kept as a video.", false, 6000); return; }
@@ -346,13 +369,40 @@ async function vMakeHere() {
 $("vSave").onclick = () => vMakeHere();
 
 /* ------------------------------------------------------------------ cards */
+/* A video's preview picture: the page takes one frame of it (a second in, or a quarter of a short one), shows it and
+ * hands it to the app, which keeps it (thumbs\<id>.jpg) so History has it next time. One video at a time; a video that
+ * can't be read keeps 🎬 for this session. Works without ffmpeg. */
+const VT = { q: [], busy: false, failed: new Set(), done: new Map() };
+function vidThumb(it, holder) {
+  if (!DESK || it.kind !== "video" || it.thumb || it.gone || VT.failed.has(it.id)) return;
+  const show = (url) => { const ch = holder.querySelector(".big"); const im = el("img"); im.alt = ""; im.src = url; if (ch) ch.replaceWith(im); else { holder.textContent = ""; holder.appendChild(im); } };
+  if (VT.done.has(it.id)) return show(VT.done.get(it.id));
+  VT.q.push({ id: it.id, show }); vtNext();
+}
+function vtNext() {
+  if (VT.busy || !VT.q.length) return;
+  const job = VT.q.shift(); if (VT.done.has(job.id)) { job.show(VT.done.get(job.id)); return vtNext(); }
+  VT.busy = true;
+  const v = document.createElement("video"); v.muted = true; v.preload = "auto"; v.crossOrigin = "anonymous";
+  let over = false;
+  const end = (url) => { if (over) return; over = true; clearTimeout(t); v.removeAttribute("src"); v.load(); VT.busy = false;
+    if (url) { VT.done.set(job.id, url); job.show(url); cap("saveThumb", { id: job.id, dataUrl: url }).catch(() => {}); } else VT.failed.add(job.id);
+    setTimeout(vtNext, 30); };
+  const t = setTimeout(() => end(""), 10000);
+  v.onloadedmetadata = () => { const d = v.duration; v.currentTime = isFinite(d) && d > 0 ? Math.min(1, d / 4) : 0.5; };
+  v.onseeked = () => { try { const w = v.videoWidth, h = v.videoHeight; if (!w || !h) return end(""); const k = Math.min(1, 320 / w, 200 / h), c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); c.getContext("2d").drawImage(v, 0, 0, c.width, c.height); end(c.toDataURL("image/jpeg", 0.8)); } catch { end(""); } };
+  v.onerror = () => end("");
+  v.src = "cap://local/" + job.id;
+}
 function card(it, where) {
   const c = el("div", "it");
   const pv = el("div", "pv");
   if (it.kind === "image" || it.kind === "gif") {
     const src = where === "up" ? it.link : it.thumb ? "data:image/jpeg;base64," + it.thumb : it.kind === "gif" && DESK && !it.gone ? "cap://local/" + it.id : "";
     if (src) { const im = el("img"); im.loading = "lazy"; im.src = src; im.onerror = () => { im.remove(); pv.appendChild(el("span", "big", "🖼️")); }; pv.appendChild(im); } else pv.appendChild(el("span", "big", it.gone ? "❌" : "🖼️"));
-  } else pv.appendChild(el("span", "big", it.kind === "video" ? "🎬" : "📄"));
+  } else if (it.kind === "video" && it.thumb && where !== "up") { const im = el("img"); im.loading = "lazy"; im.alt = ""; im.src = "data:image/jpeg;base64," + it.thumb; pv.appendChild(im); }
+  else { pv.appendChild(el("span", "big", it.kind === "video" ? "🎬" : "📄")); if (where !== "up") vidThumb(it, pv); }
   pv.appendChild(el("span", "tag", it.kind === "video" && it.secs ? Math.floor(it.secs / 60) + ":" + String(it.secs % 60).padStart(2, "0") : (KIND[it.kind] || "").replace(/s$/, "")));
   if (where !== "up" && it.link) pv.appendChild(el("span", "tag link", "link"));
   if (it.temp && !it.gone) pv.appendChild(el("span", "tag link", "not saved"));
@@ -411,10 +461,14 @@ async function loadHist(more) {
     else if (hist.dir === "asc") list.reverse();
     hist.items = []; hist.total = 0; drawHist(list); return;
   }
-  const r = await cap("history", { offset: more ? hist.items.length : 0, kind: hist.kind, sort: hist.sort, dir: hist.dir });
+  const q = $("histQ").value.trim();
+  const r = await cap("history", { offset: more ? hist.items.length : 0, kind: hist.kind, sort: hist.sort, dir: hist.dir, q });
+  $("histQn").textContent = q ? r.total + " found" : "";
   hist.items = more ? hist.items.concat(r.items) : r.items; hist.total = r.total;
   drawHist();
 }
+/* History's search: names, and the words Windows read in each screenshot (Settings → History) */
+{ let t = 0; $("histQ").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { if (hist.kind === "draft") hist.kind = ""; loadHist().catch(() => {}); }, 250); }); }
 function drawHist(drafts) {
   chips($("histKinds"), hist, ["image", "video", "gif", "draft"], () => loadHist());
   sortRow($("histKinds"), hist, drafts ? ["date", "name"] : ["date", "size", "name"], "hist", () => loadHist());
@@ -424,17 +478,29 @@ function drawHist(drafts) {
     for (const d of drafts) box.appendChild(draftCard(d));
     $("histMore").hidden = true; return;
   }
-  if (!hist.items.length) { const e = el("div", "empty", "Nothing here yet."); e.style.gridColumn = "1/-1"; box.appendChild(e); }
-  for (const it of hist.items) box.appendChild(card(it, "hist"));
+  if (!hist.items.length) { const e = el("div", "empty", $("histQ").value.trim() ? "Nothing matches. Pictures are searched by their name and the words in them." : "Nothing here yet."); e.style.gridColumn = "1/-1"; box.appendChild(e); }
+  if (document.body.classList.contains("cpL")) histTable(box);      // computer look D: a table and a big preview
+  else for (const it of hist.items) box.appendChild(card(it, "hist"));
   $("histMore").hidden = hist.items.length >= hist.total;
 }
 async function loadLatest() {
   const box = $("latest");
-  if (DESK) latest = (await cap("history", { offset: 0 })).items.slice(0, 4);
+  if (DESK) latest = (await cap("history", { offset: 0 })).items.slice(0, document.body.classList.contains("cpL") ? 12 : 8);      // two rows (owner 12-10)
   box.textContent = "";
   if (!latest.length) { const e = el("div", "empty", DESK ? "Nothing captured yet. Try a hotkey or a button above." : "Pictures you edit show up here."); e.style.gridColumn = "1/-1"; box.appendChild(e); return; }
   for (const it of latest) box.appendChild(card(it, DESK ? "hist" : "up"));
+  if (DESK) fitLatest();
 }
+/* the second row of Latest only when the window has room for it whole (owner 12-10); otherwise one row, no page scroll */
+function fitLatest() {
+  const box = $("latest"), cards = [...box.children].filter((c) => !c.classList.contains("empty")); if (!cards.length) return;
+  cards.forEach((c) => (c.hidden = false));
+  const cols = getComputedStyle(box).gridTemplateColumns.split(" ").filter(Boolean).length || 1;
+  const k = box.offsetWidth ? box.getBoundingClientRect().width / box.offsetWidth || 1 : 1, h = cards[0].getBoundingClientRect().height / k, gap = parseFloat(getComputedStyle(box).rowGap) || 10;
+  const room = (innerHeight / k) - (box.getBoundingClientRect().top / k) - 16, rows = Math.max(1, Math.min(2, Math.floor((room + gap) / (h + gap))));
+  cards.forEach((c, i) => (c.hidden = i >= rows * cols));
+}
+addEventListener("resize", () => { if (DESK) fitLatest(); });
 function refresh() { loadLatest().catch(() => {}); loadDrafts().catch(() => {}); if (tab === "hist") loadHist().catch(() => {}); }
 
 /* ------------------------------------------------------------------ the editor */
@@ -534,7 +600,7 @@ function closeViewer() { const v = $("vwBody").querySelector("video"); if (v) { 
 $("vwClose").onclick = closeViewer;
 addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("viewer").hidden) { e.preventDefault(); e.stopPropagation(); closeViewer(); } }, true);
 
-async function openEditor(id, direct) {
+async function openEditor(id, direct, check) {
   if (DESK && !EDWIN && id && !direct && !(ST && ST.settings && ST.settings.editorWindow === false)) { try { await cap("editWindow", { id }); } catch (e) { toast(plain(e), true); } return; }
   try {
     let image, name;
@@ -547,6 +613,7 @@ async function openEditor(id, direct) {
     if (direct && direct.objs) { Editor.load(direct.objs); Editor.saved(); edChanged(); }      // a draft: its shapes back on top
     $("edPin").hidden = !DESK; layersShow(layersShown(), true); drawTools();
     if (DESK && !EDWIN) cap("showWindow");
+    if (check) { editing.checked = true; setTimeout(() => edHide(true).catch(() => {}), 300); }      // came from an upload that found personal info
   } catch (e) { toast(plain(e), true); }
 }
 /* ---- editor zoom: the mouse wheel on a computer, two fingers on a phone. Zooming back out all the way re-centres the picture. ---- */
@@ -624,6 +691,7 @@ function leaveAsk(what) {
   });
 }
 function closeEditor(force) {
+  $("prettyPop").hidden = true;
   if (!force && Editor.isDirty()) { leaveAsk("this picture").then(async (r) => { if (r === "draft") { try { await saveImageDraft(); } catch (e) { toast("The draft couldn't be saved: " + plain(e), true); return; } } if (r) closeEditor(true); }); return; }
   if (EDWIN) { editing = null; draftClear(); window.close(); return; }
   $("editor").hidden = true; document.body.style.overflow = ""; editing = null; draftClear(); refresh();
@@ -760,7 +828,7 @@ window.__agcSaveDraft = async () => { try { if (editing && !$("editor").hidden) 
 const pngName = (n) => String(n || "capture").replace(/\.[a-z0-9]+$/i, "") + ".png";
 async function edSave(quiet) {
   if (editing && editing.draftId) { Drafts.del(editing.draftId).catch(() => {}); editing.draftId = null; }     // saved for real: its draft goes
-  if (DESK) { const r = await cap("saveEdited", { id: editing.id, dataUrl: Editor.dataUrl() }); editing.id = r.item.id; editing.name = r.item.name; editing.link = ""; Editor.saved(); edChanged(); if (!quiet) toast("Saved."); return r.item; }
+  if (DESK) { const r = await cap("saveEdited", { id: editing.id, dataUrl: Editor.dataUrl() }); editing.id = r.item.id; editing.name = r.item.name; editing.link = ""; Editor.saved(); edChanged(); if (r.note) toast(r.note, false, 9000); else if (!quiet) toast("Saved."); return r.item; }
   if (window.AndroidNative && window.AndroidNative.saveData) {
     const r = await callAndroid("saveData", [Editor.dataUrl().split(",")[1], pngName(editing.name), "image/png"], 60000);
     if (!r || !r.ok) throw new Error((r && r.error) || "Couldn't save it."); Editor.saved(); edChanged(); if (!quiet) toast("Saved to Pictures/aGoldenCapture."); return r;
@@ -782,24 +850,120 @@ async function edSaveAs() {
   return edSave(false);
 }
 /* Hide personal info: Claude finds what could identify someone in the picture and it's blurred, each blur its own layer. */
+/* Hide personal info (owner 12-10: it must hide everything it needs to, exactly). On Windows the words and where they are come
+   from Windows' own text recognition (no internet), so each blur sits exactly on its text, even part of a long word:
+   - rules that need no AI hide what's personal whatever the AI says: e-mail addresses, the account name in a user folder
+     (C:\Users\<name>, /home/<name>), Windows account numbers (S-1-5-21-…), IP and MAC addresses, phone and card numbers, keys;
+   - the AI gets the picture and the words read, and names the other personal text (names, street addresses, order numbers…)
+     as written; that text is found in the words and blurred where it is. It gives boxes only for what isn't text (faces,
+     signatures, handwriting) or text Windows couldn't read.
+   Elsewhere (phone, no text recognition) the AI's boxes are used, as before. */
+const HIDE_RULES = [
+  ["email address", /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g],
+  // also as Windows misreads it (owner 12-20): "C:Wsers\agoId", "psers\", a line that starts at "sers\", a name with a space in it (up to the next backslash)
+  ["account name", /(?<=(?:(?:^|[^a-z])(?:lJ|[a-z])?\s?sers|[\\/]home)[\\/])(?!(?:Public|Default|All Users|Default User)(?:[\\/\s"]|$))[^\\/\s"'<>|:]+(?:(?: [^\\/\s"'<>|:]+)+(?=[\\/]))?/gi],
+  ["Windows account number", /S-1-5-21(?:-\s?\d+){2,4}/g],
+  ["IP address", /(?<![\w.])(?!127\.0\.0\.1\b|0\.0\.0\.0\b)(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\w.]*\d)/g],
+  ["IP address", /(?<![\w:])(?:[0-9a-f]{1,4}:){5,7}[0-9a-f]{1,4}(?![\w:])/gi],
+  ["MAC address", /(?<![\w:-])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![\w:-])/gi],
+  ["phone number", /(?<![\w-])(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?![\w-])/g],
+  ["key", /(?:sk-ant-[\w-]{10,}|sk-[\w-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|xox[abpr]-[\w-]{10,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{5,})/g],
+  ["card number", /(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/g],
+];
+const luhn = (t) => { const d = t.replace(/\D/g, ""); let s = 0; for (let i = 0; i < d.length; i++) { let n = +d[d.length - 1 - i]; if (i % 2) { n *= 2; if (n > 9) n -= 9; } s += n; } return d.length >= 13 && s % 10 === 0; };
+/** The words grouped into lines, each line's text with where each word starts in it. */
+function hideLines(words) {
+  const by = new Map(); for (const w of words) { if (!by.has(w.l)) by.set(w.l, []); by.get(w.l).push(w); }
+  return [...by.values()].map((ws) => { ws.sort((a, b) => a.x - b.x); let text = ""; const at = []; for (const w of ws) { if (text) text += " "; at.push(text.length); text += w.t; } return { ws, at, text }; });
+}
+const measure = (() => { let g = null; return (t) => { if (!g) { g = document.createElement("canvas").getContext("2d"); g.font = "16px 'Segoe UI', system-ui, sans-serif"; } return g.measureText(t).width; }; })();
+/** Boxes (picture pixels) over characters a..b of a line: a part of a word is placed by the width of the letters before it. */
+function hideSpan(L, a, b, what) {
+  const out = [];
+  L.ws.forEach((w, i) => {
+    const s = L.at[i], e = s + w.t.length; if (e <= a || s >= b) return;
+    const from = Math.max(a, s) - s, to = Math.min(b, e) - s, full = measure(w.t) || 1;
+    const x1 = from ? w.x + w.w * measure(w.t.slice(0, from)) / full : w.x, x2 = to < w.t.length ? w.x + w.w * measure(w.t.slice(0, to)) / full : w.x + w.w;
+    const ch = w.w / Math.max(1, w.t.length) * 0.6;                     // a little over: never a letter left showing at either end
+    out.push({ px: true, x: Math.max(w.x, x1 - (from ? ch : 0)), y: w.y, w: Math.min(w.x + w.w, x2 + (to < w.t.length ? ch : 0)) - Math.max(w.x, x1 - (from ? ch : 0)), h: w.h, what });
+  });
+  // one box per run of words on the line (the gaps between them hidden too)
+  if (out.length < 2) return out;
+  const x = Math.min(...out.map((o) => o.x)), r = Math.max(...out.map((o) => o.x + o.w)), y = Math.min(...out.map((o) => o.y)), bt = Math.max(...out.map((o) => o.y + o.h));
+  return [{ px: true, x, y, w: r - x, h: bt - y, what }];
+}
+function hideByRules(lines) {
+  const out = [];
+  for (const L of lines) for (const [what, re] of HIDE_RULES) for (const m of L.text.matchAll(re)) {
+    if (what === "card number" && !luhn(m[0])) continue;
+    out.push(...hideSpan(L, m.index, m.index + m[0].length, what));
+  }
+  return out;
+}
+/** Text the AI named, found in the lines (letter case and spaces don't matter). */
+function hideTexts(lines, texts) {
+  const out = [], norm = (t) => String(t || "").toLowerCase();
+  for (const it of texts || []) {
+    const q = norm(it.text).trim(); if (q.length < 2) continue;
+    for (const L of lines) { const t = norm(L.text); let i = t.indexOf(q); while (i >= 0) { out.push(...hideSpan(L, i, i + q.length, it.what)); i = t.indexOf(q, i + q.length); } }
+  }
+  return out;
+}
+const hideSame = (a, b) => b.px && Math.abs(a.x - b.x) < 3 && Math.abs(a.y - b.y) < 3 && Math.abs(a.w - b.w) < 3 && Math.abs(a.h - b.h) < 3;
+/** Only the rules, no AI: the words Windows reads, checked for emails, account names, IP addresses, keys, numbers. */
+/* what was found, for messages: kinds only, never the words themselves (they'd be on screen in plain text, owner 12-17),
+   and several of your own words said once ("email address, words from your list") */
+const kindsOf = (list) => { const n = new Map(); for (const b of list) { const w = String(b.what || ""); if (w) n.set(w, (n.get(w) || 0) + 1); }
+  return [...n].map(([w, c]) => (w === "a word from your list" && c > 1 ? "words from your list" : w)).join(", "); };
+async function edHideRules() {
+  let words = null; try { words = (await cap("ocrWords", { dataUrl: Editor.dataUrl() })).words; } catch (e) {}
+  if (!words) { toast("Windows' text recognition didn't answer, so nothing could be checked.", true); return null; }
+  const boxes = []; for (const b of hideByRules(hideLines(words))) if (!boxes.some((o) => hideSame(o, b))) boxes.push(b);
+  const n = boxes.length ? Editor.cover(boxes) : 0, kinds = kindsOf(boxes);
+  if ($("edFound")) $("edFound").textContent = n ? "Found and blurred: " + kinds : "Nothing personal found.";
+  toast(n ? "Blurred " + n + " thing" + (n > 1 ? "s" : "") + " (" + kinds + "). Each blur is a layer: remove any you don't want." + (AGC.on() ? "" : " Names, addresses and faces need AI: Settings → AI/Internet.") : "Nothing personal found by the rules.", false, 7000);
+  return n;
+}
 async function edHide(beforeShare) {
-  toast("Claude is looking for personal info…", false, 60000);
-  const props = { boxes: { type: "array", description: "Every area to hide. Coordinates in thousandths of the picture's width (x, w) and height (y, h), 0 to 1000.",
-    items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, w: { type: "number" }, h: { type: "number" }, what: { type: "string", description: "What it is, in 2-4 words (e.g. email address, full name, face)" } }, required: ["x", "y", "w", "h", "what"] } } };
-  const req = { model: "claude-sonnet-5-5", max_tokens: 2000, tool_choice: { type: "auto" }, system: "Answer only by calling the hide tool, with nothing else.",
-    tools: [{ name: "hide", description: "Report the areas of the picture to blur.", input_schema: { type: "object", properties: props, required: ["boxes"] } }],
+  if (!AGC.ready()) { if (DESK) return edHideRules(); toast(AGC.on() ? "Finish setting up AI first: Settings → AI/Internet." : "AI is off: Settings → AI/Internet.", true); return null; }
+  toast(AGC.name() + " is looking for personal info…", false, 60000);
+  let words = null; try { if (DESK) words = (await cap("ocrWords", { dataUrl: Editor.dataUrl() })).words; } catch (e) {}
+  const lines = words && words.length ? hideLines(words) : null, found = lines ? hideByRules(lines) : [];
+  const box = { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, w: { type: "number" }, h: { type: "number" }, what: { type: "string", description: "What it is, in 2-4 words (e.g. email address, full name, face)" } }, required: ["x", "y", "w", "h", "what"] };
+  const props = { boxes: { type: "array", description: (lines ? "Only what isn't in the text list: faces, photos of people, signatures, handwriting, and personal text that the list misread or missed. " : "Every area to hide. ") + "Coordinates in thousandths of the picture's width (x, w) and height (y, h), 0 to 1000.", items: box } };
+  if (lines) props.texts = { type: "array", description: "Each piece of personal text to hide, copied exactly as it is written in the text list (only the personal part, not the whole line).", items: { type: "object", properties: { text: { type: "string" }, what: { type: "string", description: "What it is, in 2-4 words" } }, required: ["text", "what"] } };
+  const ask = "This screenshot is about to be shared publicly. Find everything that could identify or expose a real person or their computer: full names (not usernames that are clearly public handles unless they look like a real name), account names in folder paths, email addresses, street addresses, phone numbers, account, card or order numbers, Windows account numbers (S-1-5-21-…), IP or MAC addresses, passwords or keys, license plates, faces in photos, signatures, and private messages' content if names are visible next to them. Program names, app names, file names that say nothing about the person, versions and dates are not personal.";
+  const list = lines ? "\n\nThe text Windows read in the picture, one line each:\n" + lines.map((L) => L.text).join("\n").slice(0, 30000) : "";
+  const req = { model: "claude-sonnet-5-5", max_tokens: 3000, tool_choice: { type: "auto" }, system: "Answer only by calling the hide tool, with nothing else.",
+    tools: [{ name: "hide", description: "Report what in the picture to blur.", input_schema: { type: "object", properties: props, required: lines ? ["texts", "boxes"] : ["boxes"] } }],
     messages: [{ role: "user", content: [
       { type: "image", source: { type: "base64", media_type: "image/jpeg", data: Editor.lookJpeg(1568) } },
-      { type: "text", text: "This screenshot is about to be shared publicly. Find everything that could identify or expose a real person: full names (not usernames that are clearly public handles unless they look like a real name), email addresses, street addresses, phone numbers, account, card or order numbers, passwords or keys, license plates, faces in photos, signatures, and private messages' content if names are visible next to them. Give tight boxes around each item (each line of text separately). If there's nothing, return an empty list." } ] }] };
+      { type: "text", text: ask + (lines ? " Give personal text in \"texts\", copied from the list below; give \"boxes\" only for what isn't in the list." : " Give tight boxes around each item (each line of text separately).") + " If there's nothing, return empty lists." + list } ] }] };
   let r; try { r = await claude(req); }
-  catch (e) { const m = e.body && e.body.error && (e.body.error.message || e.body.error); toast(typeof m === "string" ? m : plain(e), true); return null; }
-  const tool = ((r && r.content) || []).find((c) => c.type === "tool_use"), boxes = (tool && tool.input && tool.input.boxes) || [];
+  catch (e) { const m = e.body && e.body.error && (e.body.error.message || e.body.error); if (!found.length) { toast(typeof m === "string" ? m : plain(e), true); return null; } r = null; }
+  const tool = ((r && r.content) || []).find((c) => c.type === "tool_use"), inp = (tool && tool.input) || {};
+  const all = found.concat(lines ? hideTexts(lines, inp.texts) : [], inp.boxes || []), boxes = [];
+  for (const b of all) if (!boxes.some((o) => hideSame(o, b))) boxes.push(b);
   const n = Editor.cover(boxes);
+  if ($("edFound")) $("edFound").textContent = n ? "Found and blurred: " + [...new Set(boxes.map((b) => String(b.what || "").toLowerCase()).filter(Boolean))].slice(0, 6).join(", ") : "Nothing personal found.";
   const kinds = [...new Set(boxes.map((b) => String(b.what || "").toLowerCase()).filter(Boolean))].slice(0, 5).join(", ");
-  toast(n ? "Blurred " + n + " thing" + (n > 1 ? "s" : "") + (kinds ? " (" + kinds + ")" : "") + ". Each blur is a layer: remove any you don't want." + (beforeShare ? "" : "") : "Claude found nothing personal to hide.", false, 7000);
+  toast(n ? "Blurred " + n + " thing" + (n > 1 ? "s" : "") + (kinds ? " (" + kinds + ")" : "") + ". Each blur is a layer: remove any you don't want." + (r ? "" : " (Only the rules ran: the AI didn't answer.)") : "Nothing personal found to hide.", false, 7000);
   return n;
 }
 const guard = (fn) => async (e) => { const b = e && e.currentTarget; if (b) b.disabled = true; try { await fn(); } catch (x) { toast(plain(x), true); } finally { if (b) b.disabled = false; edChanged(); } };
+/* ✨ Make it pretty (owner 12-10): the choices are remembered for next time */
+{ const P = Object.assign({ bg: "g1", pad: 8, rad: 12, shadow: false, frame: "none" }, store.get("pretty", {}) || {});
+  const show = () => { $("ppPad").value = P.pad; $("ppRad").value = P.rad; $("ppShadow").checked = P.shadow; $("ppFrame").value = P.frame;
+    $("ppBg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.bg === P.bg)); };
+  $("ppBg").onclick = (e) => { const b = e.target.closest("button"); if (b) { P.bg = b.dataset.bg; show(); } };
+  $("edPretty").onclick = () => { show(); $("prettyPop").hidden = !$("prettyPop").hidden; fitPop($("prettyPop")); };
+  $("ppNo").onclick = () => { $("prettyPop").hidden = true; };
+  $("ppGo").onclick = () => { P.pad = +$("ppPad").value; P.rad = +$("ppRad").value; P.shadow = $("ppShadow").checked; P.frame = $("ppFrame").value; store.set("pretty", P);
+    Editor.pretty({ pad: P.pad / 100, bg: P.bg, radius: P.rad, shadow: P.shadow, frame: P.frame }); $("prettyPop").hidden = true; edChanged(); };
+}
+/* Pop-ups fit the window at any text size (the page's zoom makes "vh" bigger than the window) */
+function fitPop(p) { const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1, H = innerHeight / z, W = innerWidth / z;
+  p.style.maxHeight = Math.max(160, H - 40) + "px"; p.style.maxWidth = Math.max(200, W - 40) + "px"; const q = p.querySelector(".lp-qr svg"); if (q) q.style.width = Math.max(90, Math.min(180, H * 0.3)) + "px"; }
 $("edClose").onclick = () => closeEditor(false);
 $("edUndo").onclick = () => Editor.undo(); $("edRedo").onclick = () => Editor.redo(); // The bin: removes the selected shape; with nothing selected it deletes the picture itself (second tap confirms).
 let delArmed = 0;
@@ -818,17 +982,10 @@ $("edSave").onclick = guard(() => edSave(false));
 $("edSaveAs").onclick = guard(() => edSaveAs());
 $("edHide").onclick = guard(() => edHide(false));
 /* Claude: with your own Claude API key (only to Anthropic), when Settings → Claude is on */
-const aiKey = () => String(store.get("ai-key", "") || "").trim();
 async function claude(req) {
-  if (!aiKey()) throw new Error("Add your Claude API key first: Settings → Claude.");
-  const f = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "content-type": "application/json", "x-api-key": aiKey(), "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }, body: JSON.stringify(req) }).catch(() => null);
-  if (!f) throw new Error("Couldn't reach Claude. Check the internet connection.");
-  const j = await f.json().catch(() => null);
-  if (f.status !== 200) throw new Error(f.status === 401 ? "That Claude API key isn't accepted. Check it in Settings → Claude." : f.status === 429 || f.status === 529 ? "Claude is busy right now. Try again in a minute." : (j && j.error && j.error.message) || "Claude answered " + f.status + ".");
-  return j;
+  return AGC.ask("agoldencapture", req);          // Settings → AI/Internet: who answers
 }
-const AI_DEFAULT = false;
-const aiOn = () => !!store.get("ai-on", AI_DEFAULT);
+const aiOn = () => AGC.on();
 function aiButtons() { $("edAi").hidden = !aiOn(); $("edHide").hidden = !aiOn(); }
 
 /* ✨ Claude (editor): reads the picture and copies its text, translates it, explains what's in it, or names the capture
@@ -841,20 +998,21 @@ const AI_DO = [
   ["name", "Name it", "Give this screenshot a short file name (2 to 6 words, no file extension, no date) that says what it shows. Reply with only the name."],
 ];
 async function edAi(kind) {
+  if (!AGC.ready()) { toast(AGC.on() ? "Finish setting up AI first: Settings → AI/Internet." : "AI is off: Settings → AI/Internet.", true); return; }
   const it = AI_DO.find((x) => x[0] === kind);
-  toast("✨ Claude is reading the picture…", false, 60000);
+  toast("✨ " + AGC.name() + " is reading the picture…", false, 60000);
   const req = { model: kind === "explain" ? "claude-sonnet-5-5" : "claude-haiku-5-5", max_tokens: 2500,
     messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: Editor.lookJpeg(1568) } }, { type: "text", text: it[2] }] }] };
   let r; try { r = await claude(req); }
   catch (e) { const m = e.body && e.body.error && (e.body.error.message || e.body.error); toast(typeof m === "string" ? m : plain(e), true); return; }
   const text = ((r && r.content) || []).filter((c) => c.type === "text").map((c) => c.text).join("").trim();
-  if (!text) { toast("Claude sent nothing back.", true); return; }
+  if (!text) { toast("The AI sent nothing back.", true); return; }
   if (kind === "name") { editing.name = text.replace(/[\\/:*?"<>|\r\n]+/g, " ").replace(/\.(png|jpe?g)$/i, "").trim().slice(0, 80); edChanged(); toast("Named “" + editing.name + "”. It's saved under this name."); return; }
   if (kind === "text") { await copyText(text); toast("Copied the text (" + text.length + " characters)."); return; }
   aiShow(it[1], text);
 }
 function aiShow(title, text) {
-  const o = el("div"); o.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px";
+  const o = el("div", "edok"); o.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px";
   const c = el("div", "card"); c.style.cssText = "max-width:720px;width:100%;max-height:85vh;display:flex;flex-direction:column;gap:10px";
   c.appendChild(el("div", "sec", "✨ " + title)); const t = el("div"); t.style.cssText = "white-space:pre-wrap;overflow:auto;line-height:1.5"; t.textContent = text; c.appendChild(t);
   const a = el("div", "acts"), cp = el("button", "", "Copy"), x = el("button", "ghost", "Close"); cp.type = x.type = "button";
@@ -863,7 +1021,7 @@ function aiShow(title, text) {
 }
 $("edAi").onclick = (e) => {
   const old = document.getElementById("aiMenu"); if (old) { old.remove(); return; }
-  const m = el("div"); m.id = "aiMenu"; const r = e.currentTarget.getBoundingClientRect();
+  const m = el("div", "edok"); m.id = "aiMenu"; const r = e.currentTarget.getBoundingClientRect();
   m.style.cssText = "position:fixed;z-index:9998;left:" + Math.max(8, r.left) + "px;top:" + (r.bottom + 4) + "px;background:var(--card,#16181d);border:1px solid var(--line,#333);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:200px";
   for (const [k, label] of AI_DO) { const b = el("button", "ghost", label); b.type = "button"; b.style.textAlign = "left"; b.onclick = () => { m.remove(); guard(() => edAi(k))(); }; m.appendChild(b); }
   document.body.appendChild(m); setTimeout(() => document.addEventListener("click", function off(ev) { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener("click", off); } }), 0);
@@ -875,6 +1033,16 @@ $("lyTop").onclick = () => Editor.raise("top"); $("lyUp").onclick = () => Editor
 $("lyDup").onclick = () => Editor.duplicate(); $("lyDel").onclick = () => Editor.remove();
 $("lyAll").onclick = () => { const l = Editor.layers(); Editor.hideAll(!(l.length && l.every((x) => x.hidden))); };
 madeBox($("edCopy"));
+{ const sm = $("sMadeWith"); if (sm) { sm.checked = madeOn(); sm.onchange = () => madeSet(sm.checked); } }
+/* Settings → AI/Internet (owner 12-08): who answers ✨, the Internet switch, and what each one stops in this app */
+try {
+  AGC.mount($("agcBox"));
+  AGC.aiUses(["✨ AI in the editor: copy the text in a picture, translate it, explain it, name it", "Hide personal info (blurs names, emails, numbers and faces it finds)", "Before sharing, hide personal info"]);
+  AGC.netUses(["✨ AI through Claude, OpenRouter, Other service", "Getting tools (ffmpeg, gifski) with Get it"]);
+  $("edHide").setAttribute("data-agai", ""); { const hs = $("hideShare"); if (hs) hs.closest("label").setAttribute("data-agai", ""); }
+  window.addEventListener("agclaude-change", () => { try { aiButtons(); } catch (e) {} });
+  aiButtons();
+} catch (e) {}
 $("edCopy").onclick = guard(async () => {
   const pic = await madeStamp(await Editor.blob(), "image/png");
   if (DESK) await cap("copyImage", { dataUrl: await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(pic); }) });
@@ -917,7 +1085,7 @@ async function openFile(f) {
 }
 
 /* ------------------------------------------------------------------ settings (Windows) */
-const KEYNAMES = { region: "Capture a region", fixed: "Capture the set region", window: "Capture the active window", full: "Capture the full screen", record: "Record a video (press again to stop)", pause: "Pause or resume the recording", gif: "Record a GIF (press again to stop)", color: "Pick a colour", ocr: "Text from the screen", qr: "Read a QR code" };
+const KEYNAMES = { region: "Capture a region", fixed: "Capture the set region", window: "Capture the active window", full: "Capture the full screen", scroll: "Scrolling capture (press again to start, then to stop)", record: "Record a video (press again to stop)", pause: "Pause or resume the recording", gif: "Record a GIF (press again to stop)", color: "Pick a colour", ocr: "Text from the screen", qr: "Read a QR code" };
 function accel(e) {
   const k = e.key; if (["Control", "Shift", "Alt", "Meta"].includes(k)) return null;
   const mods = [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Super"].filter(Boolean);
@@ -930,6 +1098,16 @@ function drawSettings() {
   if (!DESK || !ST) return;
   const s = ST.settings;
   document.querySelectorAll("#setDesk input[type=checkbox][data-k]").forEach((c) => { c.checked = !!(c.dataset.g ? s[c.dataset.g][c.dataset.k] : s[c.dataset.k]); });
+  { const box = $("afterBy"), by = s.afterBy || {}; box.textContent = "";
+    for (const [m, label] of [["region", "Region"], ["window", "Window"], ["full", "Full screen"], ["fixed", "Set region"], ["scroll", "Scrolling capture"]]) {
+      if (ST && ST.platform === "linux" && (m === "window" || m === "scroll")) continue;
+      const d = el("div"), l = el("label", "f", label), sel = document.createElement("select"); l.htmlFor = "ab_" + m; sel.id = "ab_" + m;
+      for (const [v, t] of [["", "Same as above"], ["edit", "Open it in the editor"], ["copy", "Only copy it"], ["save", "Only save it"]]) { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); }
+      sel.value = by[m] || ""; sel.onchange = () => setOne({ afterBy: { [m]: sel.value } }); d.append(l, sel); box.appendChild(d);
+    } }
+  (window.drawExt = () => cap("extInfo").then((x) => { const k = $("extInfo"); k.textContent = ""; const f = el("code", null, x.folder); f.style.cssText = "user-select:all;word-break:break-all"; k.append(el("div", null, "Folder: "), el("div", x.port ? "ok" : "bad", x.port ? "The app is ready for it (this computer only)." : !x.on ? "Off: nothing listens. Turn it on above." : "Not ready: restart aGoldenCapture.")); k.firstChild.appendChild(f); }).catch(() => {}))();
+  cap("textInfo").then((t) => { $("textInfo").textContent = !t.can ? "Needs Windows." : !t.on ? "" : t.total ? "Read " + t.read + " of " + t.total + " screenshots" + (t.read < t.total ? " (the rest, one by one in the background)" : "") + "." : "No screenshots yet."; }).catch(() => {});
+  fillScreens();
   $("sDelay").value = String(s.delay); $("sFps").value = String(s.recFps); $("sGifFps").value = String(s.gifFps); $("sGifW").value = String(s.gifWidth);
   $("sFolder").textContent = ST.folder + (ST.folderCustom ? "" : ST.folderOld ? " (older default, still in use)" : " (default)"); $("sDefault").hidden = !ST.folderCustom && !ST.folderOld; $("sDefault").textContent = ST.folderOld ? "Move to the aGolden folder" : "Use the default";
   qualBlock($("qualDesk"), s, false, async (p) => { await setOne(p); drawSettings(); });
@@ -980,7 +1158,7 @@ if (DESK) {
   $("fixedSet").onclick = async () => { try { const r = await cap("setFixed"); ST.settings = r.settings; drawSettings(); toast(r.set ? "Region set." : "Nothing was changed."); } catch (e) { toast(plain(e), true); } };
   $("fixedClear").onclick = async () => { try { const r = await cap("clearFixed"); ST.settings = r.settings; drawSettings(); } catch (e) { toast(plain(e), true); } };
 }
-const PRT_ACTS = ["region", "full", "window", "fixed", "record", "gif", "ocr"];
+const PRT_ACTS = ["region", "full", "window", "fixed", "scroll", "record", "gif", "ocr"];
 if (DESK) {
   $("sPrt").onchange = async () => { const c = $("sPrt"); c.disabled = true; await setOne({ prtTake: c.checked }); c.disabled = false; try { ST = Object.assign(ST, await cap("state")); } catch (e) {} drawSettings(); drawActions();
     toast(c.checked ? "Print screen is aGoldenCapture's now." : "Print screen is back to Windows' setting."); };
@@ -993,11 +1171,17 @@ if (DESK) {
   $("sPrtAct").onchange = async () => { await setOne({ prtAction: $("sPrtAct").value }); drawSettings(); };
 }
 async function setOne(patch) { try { const r = await cap("settings", patch); ST.settings = r.settings; ST.hotkeyFail = r.hotkeyFail; } catch (e) { toast(plain(e), true); } }
-document.querySelectorAll("#setDesk input[type=checkbox][data-k]").forEach((c) => (c.onchange = () => setOne(c.dataset.g ? { [c.dataset.g]: { [c.dataset.k]: c.checked } } : { [c.dataset.k]: c.checked })));
-$("sDelay").onchange = () => setOne({ delay: +$("sDelay").value }); $("sFps").onchange = () => setOne({ recFps: +$("sFps").value });
+document.querySelectorAll("#setDesk input[type=checkbox][data-k]").forEach((c) => (c.onchange = () => { setOne(c.dataset.g ? { [c.dataset.g]: { [c.dataset.k]: c.checked } } : { [c.dataset.k]: c.checked }); if (c.dataset.k === "extOn" && window.drawExt) setTimeout(window.drawExt, 500); }));
+if ($("extOpen")) $("extOpen").onclick = () => cap("openExtFolder").catch((e) => toast(plain(e), true));
+$("sDelay").onchange = () => setOne({ delay: +$("sDelay").value });
+// which screen Full screen takes (shown with two screens or more; the tray offers each one too)
+async function fillScreens() { if (!DESK) return; try { const r = await cap("screens"); const sel = $("sFull"); sel.textContent = "";
+  for (const [v, t] of [["mouse", "The screen the mouse is on"]].concat(r.list.map((x) => [x.id, x.label]), [["all", "All screens in one picture"]])) { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); }
+  sel.value = r.pick === "all" || r.list.some((x) => x.id === r.pick) ? r.pick : "mouse"; $("sFullRow").hidden = r.list.length < 2; $("sFullRow").style.display = r.list.length < 2 ? "none" : "flex"; } catch {} }
+$("sFull").onchange = () => setOne({ fullScreen: $("sFull").value }); $("sFps").onchange = () => setOne({ recFps: +$("sFps").value });
 $("sGifFps").onchange = () => setOne({ gifFps: +$("sGifFps").value }); $("sGifW").onchange = () => setOne({ gifWidth: +$("sGifW").value });
 // the start setup shows Settings' cards (Hotkeys, Files…) one by one: they're drawn for each of its screens
-window.addEventListener("ag-setup-screen", async () => { try { if (DESK && !ST) ST = await cap("state"); drawSettings(); drawAccount(); } catch (e) { } });
+window.addEventListener("ag-setup-screen", async () => { try { if (DESK && !ST) ST = await cap("state"); drawSettings(); } catch (e) { } });
 $("sPick").onclick = async () => { const r = await cap("pickFolder"); ST.folder = r.folder; ST.folderCustom = !!r.custom; ST.folderOld = !!r.old; drawSettings(); };
 $("sDefault").onclick = async () => { const r = await cap("defaultFolder"); ST.folder = r.folder; ST.folderCustom = false; ST.folderOld = !!r.old; drawSettings(); };
 $("sOpen").onclick = () => cap("openFolder");
@@ -1005,6 +1189,10 @@ $("sOpen").onclick = () => cap("openFolder");
 /* ------------------------------------------------------------------ the Capture tab */
 /* ------------------------------------------------------------------ phone: catching screenshots, root capture, full page */
 const PHONE = !!(window.AndroidNative && window.AndroidNative.capGet);
+/* phone + tablet round (owner 12-19, mock-up pick B): the width classes for the pictures' columns (cpP phone, cpT tablet,
+   cpN a small phone at big text); text size zooms the page, so the width is read in the page's own pixels */
+function cpFit() { if (DESK) return; const w = innerWidth / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1), c = document.body.classList; c.toggle("cpP", w < 600); c.toggle("cpT", w >= 600); c.toggle("cpN", w < 330); }
+cpFit(); addEventListener("resize", cpFit); setTimeout(cpFit, 500);
 /* "Sort into folders": buttons for the date folders (no long drop-down), switches for the program and the kind */
 function sortBlock(box, cur, phone, set) {
   box.textContent = "";
@@ -1049,12 +1237,13 @@ function qualBlock(box, cur, phone, set) {
 }
 function drawPhone() {}
 
-const WIN_ONLY = () => (ST && ST.platform === "linux" ? ["window", "ocr"] : []);
+const WIN_ONLY = () => (ST && ST.platform === "linux" ? ["window", "ocr", "scroll"] : []);
 function drawActions() {
   const box = $("capActs"); box.textContent = "";
-  const add = (icon, name, hintText, key, fn) => { const b = el("button", "act"); b.type = "button"; b.appendChild(el("i", null, icon)); const t = el("span"); t.appendChild(document.createTextNode(name)); const sm = el("small", null, hintText); if (key) { sm.appendChild(document.createTextNode(" ")); sm.appendChild(el("kbd", null, key)); } t.appendChild(sm); b.appendChild(t); b.onclick = fn; box.appendChild(b); };
+  const add = (icon, name, hintText, key, fn) => { const b = el("button", "act"); b.type = "button"; b.dataset.k = name; b.appendChild(el("i", null, icon)); const t = el("span"); t.appendChild(document.createTextNode(name)); const sm = el("small", null, hintText); if (key) { sm.appendChild(document.createTextNode(" ")); sm.appendChild(el("kbd", null, key)); } t.appendChild(sm); b.appendChild(t); b.onclick = fn; box.appendChild(b); };
   if (DESK) {
     for (const [mode, icon, name, hintText] of ACTIONS.filter((a) => !WIN_ONLY().includes(a[0]))) add(icon, name, hintText, ST && ST.settings.hotkeys[mode] && !ST.hotkeyFail[mode] ? ST.settings.hotkeys[mode] : "", () => cap("capture", { mode }).catch((e) => toast(plain(e), true)));
+    add("📜", "Full page", "A whole web page: the browser extension's button", "Alt+Shift+P", () => { show("set"); setTimeout(() => { const c = $("extCard"); if (c) { c.scrollIntoView({ block: "center" }); c.classList.add("flashOnce"); setTimeout(() => c.classList.remove("flashOnce"), 1600); } }, 200); });
     add("📋", "From the clipboard", "Edit a copied picture", "", async () => { const r = await cap("fromClipboard"); if (r.item) openEditor(r.item.id); else toast("There's no picture on the clipboard."); });
   }
   if (PHONE) {
@@ -1070,8 +1259,6 @@ $("pickFile").onchange = () => { const f = $("pickFile").files[0]; $("pickFile")
 
 /* ------------------------------------------------------------------ this computer on its own (LOCAL): Settings → Claude and Tools */
 function localStart() {
-  $("sAi").checked = aiOn(); $("sAi").onchange = () => { store.set("ai-on", $("sAi").checked); aiButtons(); };
-  $("aiKey").value = aiKey(); $("aiKey").onchange = () => store.set("ai-key", $("aiKey").value.trim());
   aiButtons(); $("toolAgain").onclick = loadTools; loadTools();
 }
 async function loadTools() { try { drawToolList(await window.native.tools()); } catch (e) { $("toolList").textContent = plain(e); } }
@@ -1096,6 +1283,7 @@ function drawToolList(list) {
   }
 }
 async function getTool(t, btn, st) {
+  if (typeof AGC !== "undefined" && !AGC.net()) { toast("Internet is off in this app (Settings → AI/Internet): Get it downloads the tool.", true); return; }
   btn.disabled = true; st.textContent = "Finding its newest official download…";
   const i = await window.native.toolInfo(t.get);
   if (!i || !i.ok) { st.textContent = "Couldn't find its download: " + ((i && i.error) || "no answer") + " Its website has it."; btn.disabled = false; return; }
@@ -1140,7 +1328,7 @@ $("histMore").onclick = () => loadHist(true);
     if (dq) { try { draft = await Drafts.get(dq); } catch (e) { } }
     if (kind === "video" || kind === "gif") { $("vClose").textContent = "✕ Close"; await openVideoEditor(EDWIN, draft); }
     else if (draft && draft.base) { try { await resumeDraft(draft); } catch (e) { toast(plain(e), true); } }
-    else await openEditor(EDWIN);
+    else await openEditor(EDWIN, null, new URLSearchParams(location.search).get("check") === "1");
     return;
   }
   $("tabHist").hidden = !DESK; $("setDesk").hidden = !DESK;
@@ -1158,7 +1346,7 @@ $("histMore").onclick = () => loadHist(true);
       } else if (name === "info") { toast(String((d && d.text) || ""), false, 9000);
       } else if (name === "problem") { toast(String((d && d.text) || "Something went wrong."), true, 15000);
       } else if (name === "needTool") { if (window.agNeedTool) agNeedTool(d.feature, d.tool, d.key); else toast(d.feature + " needs " + d.tool + ": Settings → Tools.", true, 9000); }
-      else if (name === "edit") openEditor(d.id);
+      else if (name === "edit") openEditor(d.id, null, !!d.check);
       else if (name === "refresh") refresh();
       else if (name === "color") toast("Colour copied: " + d.color);
       else if (name === "ocr") toast("Text copied (" + d.text.length + " characters).");
@@ -1180,4 +1368,170 @@ $("histMore").onclick = () => loadHist(true);
   drawPhone();
   window.__sharedArrived = shared; if (NATIVE.kind === "a") shared();
   setTimeout(draftRestore, 1500);       // after anything shared to the app has had its turn
+})();
+
+/* ------------------------------------------------------------------ computer looks (owner 12-10, mock-up picks)
+ * In a computer window 1200 wide or more (a bigger text size counts as narrower):
+ *   Capture A: every capture as a coloured tile with its icon and hotkey, two rows; the latest twelve in two rows under them (owner 12-10, was one row).
+ *   History D: a table (picture, name, kind, size, when); the clicked one big on the right with its buttons.
+ *   Editor D: the tools as a ribbon on top in named groups, the colours and sizes beside them; on the right "Before you share"
+ *   (Hide personal info, ✨ AI) and the layers, always shown.
+ * Narrower windows and the phone keep the looks they had. */
+const CPCOL = { "Region": "#e3b341", "Set region": "#e3b341", "Active window": "#58a6ff", "Full screen": "#58a6ff", "Scrolling capture": "#a371f7", "Full page": "#a371f7", "Record video": "#f85149", "Record GIF": "#f85149", "Pick a colour": "#56d364", "Text from screen": "#39c5cf", "Read a QR code": "#39c5cf" };
+const cpWide = () => DESK && innerWidth / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1) >= 1200;
+let histSel = null;
+function histTable(box) {
+  const prev = $("histPrev");
+  const hd = el("div", "hrow hhead"); ["", "Name", "Kind", "Size", "When"].forEach((t) => hd.appendChild(el("span", null, t))); box.appendChild(hd);
+  if (!hist.items.some((x) => x.id === histSel)) histSel = hist.items[0] ? hist.items[0].id : null;
+  for (const it of hist.items) {
+    const r = el("div", "hrow" + (it.id === histSel ? " on" : "")); r.tabIndex = 0;
+    const th = el("span", "th"); if (it.thumb) { const im = el("img"); im.src = "data:image/jpeg;base64," + it.thumb; im.alt = ""; th.appendChild(im); } else { th.textContent = it.kind === "video" ? "🎬" : "🖼️"; vidThumb(it, th); }
+    r.append(th, el("b", null, it.name), el("span", null, (KIND[it.kind] || "").replace(/s$/, "")), el("span", null, fmtSize(it.size)), el("span", null, ago(it.at)));
+    r.title = it.name;
+    r.onclick = () => { histSel = it.id; box.querySelectorAll(".hrow.on").forEach((x) => x.classList.remove("on")); r.classList.add("on"); histPreview(); };
+    r.ondblclick = () => (it.kind === "image" && !it.gone ? openEditor(it.id) : cap("open", { id: it.id }));
+    r.onkeydown = (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = e.key === "ArrowDown" ? r.nextElementSibling : r.previousElementSibling; if (n && !n.classList.contains("hhead")) { n.focus(); n.click(); } } else if (e.key === "Enter") r.ondblclick(); };
+    box.appendChild(r);
+  }
+  histPreview();
+}
+function histPreview() {
+  const prev = $("histPrev"); if (!prev) return; prev.textContent = "";
+  const it = hist.items.find((x) => x.id === histSel);
+  if (!it) { prev.appendChild(el("div", "empty", "Click a capture to see it here.")); return; }
+  const c = card(it, "hist"); c.classList.add("big"); prev.appendChild(c);
+  if (it.kind === "image" && !it.gone && !it.thumb) {} // the card already has the picture
+  const big = c.querySelector(".pv img"); if (big && DESK && !it.gone && it.kind === "image") big.src = "cap://local/" + it.id;      // the full picture, not the small one
+}
+(function () {
+  if (!DESK) return;
+  const ED_GROUPS = [["Draw", ["arrow", "line", "pen", "marker"]], ["Shapes", ["rect", "ellipse", "step", "text"]], ["Point out", ["spot", "zoom"]], ["Hide", ["blur", "pixel"]], ["Picture", ["move", "crop"]]];
+  // the pieces that move in the wide looks, and where they go back to
+  const prev = el("aside"); prev.id = "histPrev";
+  const side = el("aside"); side.id = "edSide"; side.innerHTML = '<div class="edBox"><b class="edH">Before you share</b><div class="edBtns"></div><small id="edFound"></small></div>';
+  const homes = [];
+  const park = (node, to, before) => { homes.push([node, node.parentNode, node.nextSibling]); to.insertBefore(node, before || null); };
+  function on() {
+    document.body.classList.add("cpL");
+    $("tab-hist").appendChild(prev);
+    $("edMid").appendChild(side); park($("edHide"), side.querySelector(".edBtns")); park($("edAi"), side.querySelector(".edBtns")); park($("edLayers"), side);
+    $("edTop").after($("edTools"));
+  }
+  function off() {
+    document.body.classList.remove("cpL");
+    for (let i = homes.length - 1; i >= 0; i--) { const [n, p, nx] = homes[i]; p.insertBefore(n, nx && nx.parentNode === p ? nx : null); }
+    homes.length = 0; prev.remove(); side.remove();
+    $("edMid").after($("edTools"));
+  }
+  let was = null;
+  function place() {
+    const w = cpWide(); if (w === was) return; was = w;
+    if (w) on(); else off();
+    drawTools(); try { if (tab === "hist") drawHist(); } catch (e) {}
+    loadLatest().catch(() => {});
+  }
+  // the tools' ribbon: the tool buttons in named groups (Draw, Shapes, Hide, Picture)
+  const dt = drawTools;
+  drawTools = function () {
+    dt.apply(this, arguments);
+    if (!document.body.classList.contains("cpL") || Editor.tool === "crop") return;
+    const box = $("edTools"), tools = [...box.querySelectorAll(":scope > .tool")].filter((b) => Editor.TOOLS.some((t) => t[1] === b.title));
+    if (!tools.length) return;
+    const first = tools[0], wrap = el("div", "edRib");
+    for (const [name, ids] of ED_GROUPS) {
+      const g = el("div", "edGrp"), row = el("div", "edRow");
+      for (const id of ids) { const t = Editor.TOOLS.find((x) => x[0] === id), b = t && tools.find((x) => x.title === t[1]); if (b) row.appendChild(b); }
+      g.append(row, el("small", null, name)); wrap.appendChild(g);
+    }
+    box.insertBefore(wrap, first && first.parentNode === box ? first : box.firstChild);
+  };
+  // the actions' colours (Capture A)
+  const da = drawActions;
+  drawActions = function () { da.apply(this, arguments); $("capActs").querySelectorAll(".act").forEach((b) => { const c = CPCOL[b.dataset.k]; if (c) b.style.setProperty("--c", c); }); };
+  drawActions();
+  // History and Uploads fill the window and scroll inside (the page itself doesn't)
+  function fit() {
+    if (!document.body.classList.contains("cpL")) { document.body.style.removeProperty("--cpH"); return; }
+    const sec = tab === "hist" ? $("tab-hist") : null; if (!sec || sec.offsetParent === null) return;
+    const k = (sec.offsetHeight && sec.getBoundingClientRect().height / sec.offsetHeight) || 1, hb = document.getElementById("ag-hb");
+    const bottom = hb && getComputedStyle(hb).display !== "none" && hb.getBoundingClientRect().height ? hb.getBoundingClientRect().top : innerHeight;
+    document.body.style.setProperty("--cpH", Math.max(360, Math.floor((bottom - sec.getBoundingClientRect().top - 14) / k)) + "px");
+  }
+  addEventListener("resize", () => { place(); fit(); });
+  document.addEventListener("click", () => setTimeout(fit, 60));
+  setInterval(fit, 1500);
+  place(); fit();
+})();
+/* The editor on a phone, a tablet or a narrow window (owner 12-15, mock-up "Editor on the phone", A): ONE row on top
+ * (Back, undo, redo, Save, More) and everything else in the More sheet, each with a line saying what
+ * it does; the colours and the tools as two rows that slide sideways (while cropping, the crop buttons take the colours'
+ * row). The wide computer look (D) is unchanged. */
+(function () {
+  const top = $("edTop"), ORDER = [...top.children].map((n) => n.id).filter(Boolean);       // each one's place in the row
+  const more = el("button", "ghost", "More"); more.type = "button"; more.id = "edMore"; more.title = "Copy, Save as…, Layers, ✨ AI, Make it pretty, Hide personal info…"; top.appendChild(more);
+  const sheet = el("div"); sheet.id = "edSheet"; sheet.hidden = true;
+  sheet.innerHTML = '<div class="shBg"></div><div class="shIn" role="dialog" aria-label="More"><div class="shHead"><b>More</b><button type="button" class="ghost" data-back title="Close (Back)">✕</button></div><div class="shList"></div></div>';
+  $("editor").appendChild(sheet);
+  const SHEET = ["edCopy", "edSaveAs", "edLay", "edAi", "edPretty", "edHide", "edPin", "edDel", "edSave", "agMadeBox"];
+  const DESC = { edCopy: "the picture, to paste anywhere", edSaveAs: "choose the folder and the name", edLay: "every shape: hide, lock, order", edAi: "copy its words, translate, explain, name it", edPretty: "a background, room, rounded corners, a frame", edHide: "finds names, emails… and blurs them", edPin: "keep it on top of everything", edSave: "on this device" };
+  const rows = {}, list = sheet.querySelector(".shList");
+  for (const id of SHEET) { const r = el("div", "shRow"); r.appendChild(el("small")); list.appendChild(r); rows[id] = r; }
+  const zm = () => parseFloat(getComputedStyle(document.documentElement).zoom) || 1, cw = () => document.documentElement.clientWidth / zm();      // the screen, not the page (big text can make the page wider)
+  const wide = () => document.body.classList.contains("cpL");
+  function wanted() {
+    if (wide()) return [];
+    const w = cw(), out = ["edSaveAs", "edAi", "edPretty", "edHide", "edPin", "edDel", "agMadeBox"];
+    if (w < 600) out.push("edCopy", "edLay");
+    return out;
+  }
+  function homeOf(id) { for (let k = ORDER.indexOf(id) + 1; k < ORDER.length; k++) { const n = document.getElementById(ORDER[k]); if (n && n.parentNode === top) return n; } return more; }
+  function unpark() { for (const id of SHEET) { const n = document.getElementById(id); if (n && n.parentNode === rows[id]) top.insertBefore(n, homeOf(id)); } $("edDel").textContent = "🗑"; }
+  let busy = false;
+  function place() {
+    if (busy) return; busy = true;
+    try {
+      unpark();       // every button home
+      const c = !wide(), w = cw(), want = wanted();
+      document.body.classList.toggle("edC", c); document.body.classList.toggle("edN", c && w < 600);
+      $("editor").style.width = c ? w + "px" : "";      // the editor fits the screen even when the page behind it is wider
+      for (const id of want) { const n = document.getElementById(id); if (n) rows[id].insertBefore(n, rows[id].firstChild); }
+      more.hidden = !c; if (!c) close();
+      $("edClose").textContent = c && w < 600 ? "←" : "← Back"; $("edClose").title = "Back";
+      // still too wide (big text on a small phone), step by step: smaller buttons; More as •••; and last, Save under More
+      // too. Nothing is ever cut off.
+      const over = () => top.scrollWidth > top.clientWidth + 1, toSheet = (id) => { const n = $(id); if (n.parentNode === top) rows[id].insertBefore(n, rows[id].firstChild); };
+      document.body.classList.remove("edT"); more.textContent = "More";
+      const steps = [() => document.body.classList.add("edT"), () => { more.textContent = "•••"; }, () => toSheet("edSave")];
+      for (const st of steps) { if (!c || !over()) break; st(); }
+    } finally { busy = false; }
+  }
+  function open() {
+    for (const id of SHEET) { const r = rows[id], n = r.firstElementChild; const has = n && n.tagName !== "SMALL" && !n.hidden; r.hidden = !has; if (!has) continue;
+      if (id === "edDel") n.textContent = "🗑 " + (Editor.hasPick() ? "Remove the shape" : "Delete the picture");
+      r.querySelector("small").textContent = id === "edDel" ? (Editor.hasPick() ? "the one you picked" : "this picture, from the device") : DESC[id] || ""; }
+    sheet.hidden = false;
+  }
+  function close() { sheet.hidden = true; }
+  more.onclick = open;
+  sheet.querySelector("[data-back]").onclick = close;
+  sheet.addEventListener("click", (e) => { if (e.target.classList.contains("shBg") || (e.target.closest(".shRow button"))) setTimeout(close, 0); });      // a choice was made: its own click has run
+  const pb = window.__agcBack; window.__agcBack = () => { if (!sheet.hidden) { close(); return true; } return pb ? pb() : false; };
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.hidden) { e.preventDefault(); e.stopImmediatePropagation(); close(); } }, true);      // Esc closes only the sheet
+  // the colours (or the crop buttons) and the tools, each in its own row that slides sideways
+  const dt = drawTools; let keep = 0;
+  drawTools = function () {
+    const old = document.querySelector("#edTools .edTR"); if (old) keep = old.scrollLeft;
+    dt.apply(this, arguments);
+    if (wide()) return;
+    const box = $("edTools"), orow = el("div", "edOR"), tr = el("div", "edTR");
+    for (const k of [...box.children]) {
+      if (k.classList.contains("tool") && Editor.TOOLS.some((t) => t[1] === k.title)) tr.appendChild(k);
+      else if (k.classList.contains("sep") && !orow.children.length) k.remove(); else orow.appendChild(k);
+    }
+    box.append(orow, tr); tr.scrollLeft = keep;
+    const on = tr.querySelector(".on"); if (on && (on.offsetLeft < tr.scrollLeft || on.offsetLeft + on.offsetWidth > tr.scrollLeft + tr.clientWidth)) tr.scrollLeft = on.offsetLeft - 8;
+  };
+  addEventListener("resize", () => setTimeout(() => { place(); if (!$("editor").hidden) drawTools(); }, 0));      // after the wide look has moved its pieces
+  place();
 })();

@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "aGoldenCapture – Full page",
+  "version": "1.0",
+  "description": "Captures a whole web page, top to bottom, in one picture, and hands it to aGoldenCapture on this computer.",
+  "permissions": ["debugger", "activeTab", "contextMenus", "notifications"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Capture the whole page (aGoldenCapture)", "default_icon": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png" } },
+  "commands": { "_execute_action": { "suggested_key": { "default": "Alt+Shift+P" }, "description": "Capture the whole page" } },
+  "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" }
+}

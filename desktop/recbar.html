@@ -19,24 +19,39 @@
   /* before ▶: no blinking dot, no pause or stop yet */
   .waiting .dot{animation:none;background:#9aa1ad}.waiting #pause,.waiting #stop{display:none}
   .bar:not(.waiting) #go{display:none}
+  #snd,#mv{display:none}.sound #snd,.zone #mv{display:inline-block}
+  #mv{cursor:move;touch-action:none}
+  #k.sz{color:#e3b341;font-variant-numeric:tabular-nums}
+  .muted #snd{color:#9aa1ad;text-decoration:line-through}
 </style>
 </head>
 <body>
 <div class="bar waiting" id="bar"><span class="dot"></span><span id="t">0:00</span><span id="k">Getting ready…</span>
-  <button class="g" id="pause" title="Pause">❚❚</button><button class="g" id="x" title="Cancel">✕</button><button id="go" title="Start recording" disabled>▶ Start</button><button id="stop">Stop</button></div>
+  <button class="g" id="mv" title="Drag to move the zone">✥</button><button class="g" id="snd" title="Sound is recorded: click to record without it">🔊</button><button class="g" id="pause" title="Pause">❚❚</button><button class="g" id="x" title="Cancel">✕</button><button id="go" title="Start recording" disabled>▶ Start</button><button id="stop">Stop</button></div>
 <script>
 "use strict";
-let started = 0, pausedAt = 0, pausedTotal = 0;
+let started = 0, pausedAt = 0, pausedTotal = 0, kWas = null, kSz = null;
 const $ = (id) => document.getElementById(id);
 setInterval(() => { if (!started) return; const s = Math.floor(((pausedAt || Date.now()) - started - pausedTotal) / 1000); $("t").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }, 250);
 window.rec.onCmd((cmd, d) => {
-  if (cmd === "ready") { $("go").disabled = false; $("k").textContent = "Press ▶ to start"; }
+  if (cmd === "ready") { $("go").disabled = false; $("k").textContent = "Press ▶ to start"; if (d && d.sound) $("bar").classList.add("sound"); if (d && d.zone) $("bar").classList.add("zone"); }
   else if (cmd === "togglePause") $("pause").click();
+  // the zone's size while it is resized or moved (then the usual words come back)
+  else if (cmd === "zone") { const k = $("k");
+    if (d && d.w && d.h) { if (kWas == null || k.textContent !== kSz) kWas = k.textContent; kSz = d.w + " × " + d.h; k.textContent = kSz; k.classList.add("sz"); }
+    else { if (kWas != null && k.textContent === kSz) k.textContent = kWas; kWas = kSz = null; k.classList.remove("sz"); } }
   else if (cmd === "started") { started = Date.now(); $("bar").classList.remove("waiting"); $("k").textContent = d && d.kind === "gif" ? "Recording a GIF" : "Recording"; }
 });
 $("go").onclick = () => { $("go").disabled = true; $("k").textContent = "Starting…"; window.rec.bar("go"); };
 $("stop").onclick = () => { $("k").textContent = "Saving…"; window.rec.bar("stop"); };
 $("x").onclick = () => window.rec.bar("discard");
+// the sound switch: off records silence from here on (before ▶ too), on brings it back
+$("snd").onclick = () => { const off = !$("bar").classList.toggle("muted"); window.rec.bar(off ? "unmute" : "mute"); $("snd").textContent = off ? "🔊" : "🔇";
+  $("snd").title = off ? "Sound is recorded: click to record without it" : "No sound is recorded: click to record it again"; };
+// ✥: drag it to move the zone (its size stays); the bar moves with it
+$("mv").onpointerdown = (e) => { if (e.button !== 0) return; const m = $("mv"), x = e.screenX, y = e.screenY; m.setPointerCapture(e.pointerId); window.rec.zone("begin", { edge: "move" });
+  m.onpointermove = (p) => window.rec.zone("drag", { dx: p.screenX - x, dy: p.screenY - y });
+  m.onpointerup = m.onpointercancel = () => { m.onpointermove = null; window.rec.zone("end"); }; };
 $("pause").onclick = () => {
   if (!started) return;
   if (pausedAt) { pausedTotal += Date.now() - pausedAt; pausedAt = 0; window.rec.bar("resume"); $("pause").textContent = "❚❚"; $("bar").classList.remove("paused"); $("k").textContent = "Recording"; }

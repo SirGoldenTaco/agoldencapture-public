@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Scrolling capture</title>
+<style>
+  /* the side panel of the scrolling capture (mock-up A): Start, the speed, the picture so far, Stop here and Cancel.
+     It's kept out of the pictures (content protection) and stays next to the area. */
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:500 13px system-ui,sans-serif;color:#eceef2;user-select:none}
+  .p{position:fixed;inset:4px;background:rgba(20,22,26,.96);border:1px solid #e3b341;border-radius:12px;display:flex;flex-direction:column;gap:8px;padding:10px;box-sizing:border-box}
+  .top{display:flex;align-items:center;gap:6px;-webkit-app-region:drag}
+  .top b{color:#e3b341;font-weight:700;flex:1}
+  .top small{color:#9aa1ad}
+  button{-webkit-app-region:no-drag;font:inherit;font-weight:600;border:0;border-radius:8px;padding:7px 11px;cursor:pointer;background:#e3b341;color:#1b1503}
+  button.g{background:transparent;color:#eceef2;border:1px solid #2c3038;font-weight:500}
+  button.g:hover{border-color:#e3b341}
+  button:disabled{opacity:.5;cursor:default}
+  #go{font-size:14px;padding:9px}
+  .spd{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+  .spd span{color:#9aa1ad;margin-right:2px}
+  .spd button{padding:4px 9px;font-size:12px}
+  .spd button.on{border-color:#e3b341;color:#e3b341}
+  #say{color:#9aa1ad;font-size:12px;line-height:1.4}
+  #say.bad{color:#ff8a80}
+  .so{display:flex;justify-content:space-between;color:#9aa1ad;font-size:12px}
+  .so b{color:#eceef2;font-weight:600}
+  #strip{flex:1;min-height:40px;overflow:auto;border:1px solid #2c3038;border-radius:8px;background:#0d0f12}
+  #strip img{display:block;width:100%;border-bottom:2px dashed #e3b341;box-sizing:border-box}
+  #strip img:last-child{border-bottom:0}
+  #strip:empty::before{content:"The picture grows here as it scrolls.";display:block;padding:10px;color:#6b7280;font-size:12px}
+  .end{display:flex;gap:6px}.end button{flex:1}
+  ::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:#3a3f48;border-radius:4px}::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+<div class="p">
+  <div class="top"><b>Scrolling capture</b><small>Esc stops</small></div>
+  <button id="go">▶ Start</button>
+  <div class="spd"><span>Speed</span><button class="g" data-s="slow">Slow</button><button class="g" data-s="normal">Normal</button><button class="g" data-s="fast">Fast</button></div>
+  <div id="say">Scroll to where it should start, then press Start. It turns the mouse wheel by itself and stops at the bottom.</div>
+  <div class="so"><span>So far</span><span><b id="n">0</b> parts · <b id="h">0</b> px</span></div>
+  <div id="strip"></div>
+  <div class="end"><button id="stop" class="g" disabled>Stop here</button><button id="x" class="g">Cancel</button></div>
+</div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const speed = (s) => document.querySelectorAll(".spd button").forEach((b) => b.classList.toggle("on", b.dataset.s === s));
+document.querySelectorAll(".spd button").forEach((b) => { b.onclick = () => { speed(b.dataset.s); window.scr.cmd("speed", b.dataset.s); }; });
+$("go").onclick = () => window.scr.cmd("go");
+$("stop").onclick = () => window.scr.cmd("stop");
+$("x").onclick = () => window.scr.cmd("cancel");
+window.scr.on((what, d) => {
+  if (what === "init") speed(d.speed);
+  else if (what === "running") { $("go").disabled = true; $("go").textContent = "Scrolling…"; $("stop").disabled = false; $("stop").className = ""; $("say").className = ""; $("say").textContent = "Keep your hands off this area until it stops."; }
+  else if (what === "part") {
+    $("n").textContent = d.parts; $("h").textContent = Number(d.height).toLocaleString();
+    for (const src of d.imgs) { const i = new Image(); i.src = src; i.alt = ""; $("strip").appendChild(i); }
+    $("strip").scrollTop = $("strip").scrollHeight;
+  }
+  else if (what === "say") { $("say").textContent = d.text; $("say").className = d.bad ? "bad" : ""; }
+  else if (what === "busy") { $("go").disabled = true; $("stop").disabled = true; $("go").textContent = d.text; }
+});
+</script>
+</body>
+</html>

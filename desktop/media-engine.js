@@ -27,7 +27,10 @@ function agUnpack(file, dest) {
       if (!p) return;
       why.push("PowerShell: " + p);
     }
-    throw new Error("Couldn't unpack it. " + why.join(" · ") + ". The downloaded file is kept here: " + file + " (unpack it yourself, then use Choose a file…).");
+    // in the language the app is set to (lang/<code>.json; i18n-main.js), queue Q058
+    let msg = "Couldn't unpack it. {1}. The downloaded file is kept here: {2} (unpack it yourself, then use Choose a file…).";
+    try { msg = require("./i18n-main").t(msg, why.join(" · "), file); } catch { msg = msg.replace("{1}", why.join(" · ")).replace("{2}", file); }
+    throw new Error(msg);
   })();
 }
 const U = require("./run-util");
