@@ -1,5 +1,7 @@
-<!-- source-sha256: 4557c3b734a330eb30fa34a5b274a8c65f314c6d381413e43833141dc043c203 -->
+<!-- source-sha256: 9c4f0a62793081786f3f9a848f2dee94fd544ee220d5734231cb7138d6b802ca -->
 > Bu sayfa makine çevirisidir ve hatalar içerebilir. Esas alınan sayfa İngilizce olandır: [README.md](README.md).
+
+<p align="center"><img src="docs/screenshots/banner.png" alt="aGoldenCapture" width="100%"></p>
 
 # aGoldenCapture
 
@@ -179,7 +181,7 @@ ffmpeg ve gifski uygulamanın bir parçası değildir: bunları kendi geliştiri
 
 ## Ne değişti
 
-[CHANGELOG.md](CHANGELOG.md)'ye bakın.
+[CHANGELOG.md](CHANGELOG.md)'ye bakın. Uygulamada: **Ayarlar → Fikir öner veya hata bildir** (bu sayfayı açar; uygulamanın kendisi hiçbir şey göndermez).
 
 ## Lisans
 

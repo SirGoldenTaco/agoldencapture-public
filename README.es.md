@@ -1,5 +1,7 @@
-<!-- source-sha256: 4557c3b734a330eb30fa34a5b274a8c65f314c6d381413e43833141dc043c203 -->
+<!-- source-sha256: 9c4f0a62793081786f3f9a848f2dee94fd544ee220d5734231cb7138d6b802ca -->
 > Esta página se tradujo automáticamente y puede contener errores. La página en inglés es la referencia: [README.md](README.md).
+
+<p align="center"><img src="docs/screenshots/banner.png" alt="aGoldenCapture" width="100%"></p>
 
 # aGoldenCapture
 
@@ -200,7 +202,7 @@ descarga lo incluye.
 
 ## Qué cambió
 
-Ver [CHANGELOG.md](CHANGELOG.md).
+Ver [CHANGELOG.md](CHANGELOG.md). En la app: **Ajustes → Proponer una idea o informar de un error** (abre esta página; la app no envía nada).
 
 ## Licencia
 

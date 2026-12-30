@@ -1,5 +1,7 @@
-<!-- source-sha256: 4557c3b734a330eb30fa34a5b274a8c65f314c6d381413e43833141dc043c203 -->
+<!-- source-sha256: 9c4f0a62793081786f3f9a848f2dee94fd544ee220d5734231cb7138d6b802ca -->
 > このページは機械翻訳されており、誤りが含まれている可能性があります。英語のページが基準です: [README.md](README.md)
+
+<p align="center"><img src="docs/screenshots/banner.png" alt="aGoldenCapture" width="100%"></p>
 
 # aGoldenCapture
 
@@ -166,7 +168,7 @@ ffmpeg と gifski はアプリの一部ではありません。それぞれの�
 
 ## 変更点
 
-[CHANGELOG.md](CHANGELOG.md) を参照してください。
+[CHANGELOG.md](CHANGELOG.md) を参照してください。アプリ内では **設定 → アイデアの提案・不具合の報告** から（このページが開きます。アプリ自体は何も送信しません）。
 
 ## ライセンス
 

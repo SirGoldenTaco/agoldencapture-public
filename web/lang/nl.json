@@ -544,7 +544,6 @@
  "Full screen captures": "Volledig scherm vastleggen",
  "Developer mode": "Ontwikkelaarsmodus",
  "Load unpacked": "Uitgepakt laden",
- "Set up in this app. AI: who answers ✨ in the editor (copy the text, translate, explain, name it, Hide personal info); Off hides those buttons. Internet: off (it asks first and lists what stops), nothing in this app goes online by itself.": "Instellen in deze app. AI: wie antwoordt ✨ in de editor (tekst kopiëren, vertalen, uitleggen, naam geven, Verberg persoonlijke informatie); Uit verbergt die knoppen. Internet: uit (het vraagt eerst en toont wat stopt), niets in deze app gaat vanzelf online.",
  "The AI picked in Settings → AI/Internet: copy the text in the picture, translate it, explain it, or give it a name": "De AI gekozen in Instellingen → AI/Internet: de tekst in de afbeelding kopiëren, vertalen, uitleggen of een naam geven",
  "The picture on a background, with room around it, rounded corners, a shadow and a window frame": "De afbeelding op een achtergrond, met ruimte eromheen, afgeronde hoeken, een schaduw en een vensterrand",
  "Gold": "Goud",
@@ -555,6 +554,8 @@
  "Go to Settings → Tools": "Ga naar Instellingen → Gereedschap",
  "Screen {1} · {2} × {3} (main)": "Scherm {1} · {2} × {3} (hoofd)",
  "Screen {1} · {2} × {3}": "Scherm {1} · {2} × {3}",
+ "Catching screenshots": "Vangt screenshots op",
+ "Not catching screenshots": "Vangt geen screenshots op",
  "Let the browser extension hand pages to the app": "De browserextensie pagina's aan de app laten geven",
  "(on this computer only: the app listens on 127.0.0.1 for the extension, which must show the key the app gave it. Off: nothing listens)": "(alleen op deze computer: de app luistert op 127.0.0.1 naar de extensie, die de sleutel moet tonen die de app haar gaf. Uit: er luistert niets)",
  "Off: nothing listens. Turn it on above.": "Uit: er luistert niets. Zet het hierboven aan."

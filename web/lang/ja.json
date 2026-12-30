@@ -544,7 +544,6 @@
  "Full screen captures": "フルスクリーンキャプチャ",
  "Developer mode": "開発者モード",
  "Load unpacked": "展開済みを読み込む",
- "Set up in this app. AI: who answers ✨ in the editor (copy the text, translate, explain, name it, Hide personal info); Off hides those buttons. Internet: off (it asks first and lists what stops), nothing in this app goes online by itself.": "このアプリで設定します。AI: エディターで回答する対象 ✨ (テキストのコピー、翻訳、説明、命名、個人情報を非表示)。オフにするとこれらのボタンが非表示になります。インターネット: オフ (最初に確認し、停止する項目をリスト表示)、このアプリ内のデータは勝手にオンラインには送信されません。",
  "The AI picked in Settings → AI/Internet: copy the text in the picture, translate it, explain it, or give it a name": "設定 → AI/インターネット で選択した AI: 画像内のテキストをコピー、翻訳、説明、または名前を付ける",
  "The picture on a background, with room around it, rounded corners, a shadow and a window frame": "背景に配置された画像。周囲に余白があり、角が丸く、影とウィンドウ枠が付いています",
  "Gold": "ゴールド",
@@ -555,6 +554,8 @@
  "Go to Settings → Tools": "設定 → ツール に移動",
  "Screen {1} · {2} × {3} (main)": "画面 {1} · {2} × {3}（メイン）",
  "Screen {1} · {2} × {3}": "画面 {1} · {2} × {3}",
+ "Catching screenshots": "スクリーンショットを取り込み中",
+ "Not catching screenshots": "スクリーンショットは取り込んでいません",
  "Let the browser extension hand pages to the app": "ブラウザー拡張機能からアプリにページを渡せるようにする",
  "(on this computer only: the app listens on 127.0.0.1 for the extension, which must show the key the app gave it. Off: nothing listens)": "(このコンピューターのみ: アプリは 127.0.0.1 で拡張機能を待ち受け、拡張機能はアプリが渡したキーを示す必要があります。オフ: 何も待ち受けません)",
  "Off: nothing listens. Turn it on above.": "オフ: 何も待ち受けていません。上でオンにしてください。"

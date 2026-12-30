@@ -1,5 +1,7 @@
-<!-- source-sha256: 4557c3b734a330eb30fa34a5b274a8c65f314c6d381413e43833141dc043c203 -->
+<!-- source-sha256: 9c4f0a62793081786f3f9a848f2dee94fd544ee220d5734231cb7138d6b802ca -->
 > 本页面为机器翻译，可能存在错误。以英文页面为准：[README.md](README.md)
+
+<p align="center"><img src="docs/screenshots/banner.png" alt="aGoldenCapture" width="100%"></p>
 
 # aGoldenCapture
 
@@ -178,7 +180,7 @@ ffmpeg 和 gifski 并非本应用的一部分：您需要自行从各自的官�
 
 ## 变更内容
 
-参见 [CHANGELOG.md](CHANGELOG.md)。
+参见 [CHANGELOG.md](CHANGELOG.md)。在应用中：**设置 → 提出建议或报告错误**（会打开此页面；应用本身不发送任何内容）。
 
 ## 许可证
 

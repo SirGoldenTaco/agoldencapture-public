@@ -545,7 +545,6 @@
  "Full screen captures": "Full screen captures",
  "Developer mode": "Developer mode",
  "Load unpacked": "Load unpacked",
- "Set up in this app. AI: who answers ✨ in the editor (copy the text, translate, explain, name it, Hide personal info); Off hides those buttons. Internet: off (it asks first and lists what stops), nothing in this app goes online by itself.": "Set up in this app. AI: who answers ✨ in the editor (copy the text, translate, explain, name it, Hide personal info); Off hides those buttons. Internet: off (it asks first and lists what stops), nothing in this app goes online by itself.",
  "The AI picked in Settings → AI/Internet: copy the text in the picture, translate it, explain it, or give it a name": "The AI picked in Settings → AI/Internet: copy the text in the picture, translate it, explain it, or give it a name",
  "The picture on a background, with room around it, rounded corners, a shadow and a window frame": "The picture on a background, with room around it, rounded corners, a shadow and a window frame",
  "Gold": "Gold",
@@ -556,6 +555,8 @@
  "Go to Settings → Tools": "Go to Settings → Tools",
  "Screen {1} · {2} × {3} (main)": "Screen {1} · {2} × {3} (main)",
  "Screen {1} · {2} × {3}": "Screen {1} · {2} × {3}",
+ "Catching screenshots": "Catching screenshots",
+ "Not catching screenshots": "Not catching screenshots",
  "Let the browser extension hand pages to the app": "Let the browser extension hand pages to the app",
  "(on this computer only: the app listens on 127.0.0.1 for the extension, which must show the key the app gave it. Off: nothing listens)": "(on this computer only: the app listens on 127.0.0.1 for the extension, which must show the key the app gave it. Off: nothing listens)",
  "Off: nothing listens. Turn it on above.": "Off: nothing listens. Turn it on above."

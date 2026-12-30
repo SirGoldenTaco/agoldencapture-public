@@ -544,7 +544,6 @@
  "Full screen captures": "Vollbild-Aufnahmen",
  "Developer mode": "Entwicklermodus",
  "Load unpacked": "Entpackt laden",
- "Set up in this app. AI: who answers ✨ in the editor (copy the text, translate, explain, name it, Hide personal info); Off hides those buttons. Internet: off (it asks first and lists what stops), nothing in this app goes online by itself.": "In dieser App einrichten. KI: Wer antwortet ✨ im Editor (Text kopieren, übersetzen, erklären, benennen, Persönliche Informationen ausblenden); Aus blendet diese Schaltflächen aus. Internet: Aus (es fragt zuerst und listet auf, was gestoppt wird), nichts in dieser App geht von selbst online.",
  "The AI picked in Settings → AI/Internet: copy the text in the picture, translate it, explain it, or give it a name": "Die in Einstellungen → KI/Internet gewählte KI: Text im Bild kopieren, übersetzen, erklären oder benennen",
  "The picture on a background, with room around it, rounded corners, a shadow and a window frame": "Das Bild auf einem Hintergrund, mit Abstand drumherum, abgerundeten Ecken, einem Schatten und einem Fensterrahmen",
  "Gold": "Gold",
@@ -555,6 +554,8 @@
  "Go to Settings → Tools": "Gehen Sie zu Einstellungen → Werkzeuge",
  "Screen {1} · {2} × {3} (main)": "Bildschirm {1} · {2} × {3} (Haupt)",
  "Screen {1} · {2} × {3}": "Bildschirm {1} · {2} × {3}",
+ "Catching screenshots": "Fängt Screenshots auf",
+ "Not catching screenshots": "Fängt keine Screenshots auf",
  "Let the browser extension hand pages to the app": "Die Browser-Erweiterung darf Seiten an die App übergeben",
  "(on this computer only: the app listens on 127.0.0.1 for the extension, which must show the key the app gave it. Off: nothing listens)": "(nur auf diesem Computer: Die App wartet auf 127.0.0.1 auf die Erweiterung, die den Schlüssel vorzeigen muss, den die App ihr gegeben hat. Aus: Nichts wartet)",
  "Off: nothing listens. Turn it on above.": "Aus: Nichts wartet. Oben einschalten."

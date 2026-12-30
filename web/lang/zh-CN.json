@@ -544,7 +544,6 @@
  "Full screen captures": "全屏截图",
  "Developer mode": "开发者模式",
  "Load unpacked": "加载未打包的扩展程序",
- "Set up in this app. AI: who answers ✨ in the editor (copy the text, translate, explain, name it, Hide personal info); Off hides those buttons. Internet: off (it asks first and lists what stops), nothing in this app goes online by itself.": "在此应用中设置。AI：谁在编辑器中回答 ✨（复制文本、翻译、解释、命名、隐藏个人信息）；关闭会隐藏这些按钮。互联网：关闭（它会先询问并列出停止项），此应用中的任何内容都不会自行联网。",
  "The AI picked in Settings → AI/Internet: copy the text in the picture, translate it, explain it, or give it a name": "在设置 → AI/互联网中选择的 AI：复制图片中的文本、翻译、解释或为其命名",
  "The picture on a background, with room around it, rounded corners, a shadow and a window frame": "带背景的图片，四周留有空间，圆角、阴影和窗口边框",
  "Gold": "金色",
@@ -555,6 +554,8 @@
  "Go to Settings → Tools": "前往 设置 → 工具",
  "Screen {1} · {2} × {3} (main)": "屏幕 {1} · {2} × {3}（主）",
  "Screen {1} · {2} × {3}": "屏幕 {1} · {2} × {3}",
+ "Catching screenshots": "正在接收截图",
+ "Not catching screenshots": "未接收截图",
  "Let the browser extension hand pages to the app": "允许浏览器扩展将网页交给应用",
  "(on this computer only: the app listens on 127.0.0.1 for the extension, which must show the key the app gave it. Off: nothing listens)": "（仅限此电脑：应用在 127.0.0.1 上等待扩展，扩展必须出示应用给它的密钥。关闭：不监听任何内容）",
  "Off: nothing listens. Turn it on above.": "已关闭：不监听任何内容。请在上方开启。"

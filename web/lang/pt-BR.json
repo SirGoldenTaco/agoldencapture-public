@@ -544,7 +544,6 @@
  "Full screen captures": "Capturas de tela cheia",
  "Developer mode": "Modo desenvolvedor",
  "Load unpacked": "Carregar descompactado",
- "Set up in this app. AI: who answers ✨ in the editor (copy the text, translate, explain, name it, Hide personal info); Off hides those buttons. Internet: off (it asks first and lists what stops), nothing in this app goes online by itself.": "Configure neste app. IA: quem responde ✨ no editor (copiar o texto, traduzir, explicar, nomear, Ocultar informações pessoais); Desligado oculta esses botões. Internet: desligado (ele pergunta antes e lista o que impede), nada neste app vai para a internet sozinho.",
  "The AI picked in Settings → AI/Internet: copy the text in the picture, translate it, explain it, or give it a name": "A IA escolhida em Configurações → IA/Internet: copiar o texto na imagem, traduzi-lo, explicá-lo ou dar um nome a ele",
  "The picture on a background, with room around it, rounded corners, a shadow and a window frame": "A imagem em um fundo, com espaço ao redor, cantos arredondados, uma sombra e uma moldura de janela",
  "Gold": "Dourado",
@@ -555,6 +554,8 @@
  "Go to Settings → Tools": "Vá para Configurações → Ferramentas",
  "Screen {1} · {2} × {3} (main)": "Tela {1} · {2} × {3} (principal)",
  "Screen {1} · {2} × {3}": "Tela {1} · {2} × {3}",
+ "Catching screenshots": "Pegando as capturas",
+ "Not catching screenshots": "Não está pegando as capturas",
  "Let the browser extension hand pages to the app": "Deixar a extensão do navegador enviar páginas ao app",
  "(on this computer only: the app listens on 127.0.0.1 for the extension, which must show the key the app gave it. Off: nothing listens)": "(só neste computador: o app escuta em 127.0.0.1 a extensão, que precisa mostrar a chave que o app lhe deu. Desligado: nada escuta)",
  "Off: nothing listens. Turn it on above.": "Desligado: nada escuta. Ligue acima."

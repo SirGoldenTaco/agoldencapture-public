@@ -544,7 +544,6 @@
  "Full screen captures": "Захоплення повного екрана",
  "Developer mode": "Режим розробника",
  "Load unpacked": "Завантажити розпаковане",
- "Set up in this app. AI: who answers ✨ in the editor (copy the text, translate, explain, name it, Hide personal info); Off hides those buttons. Internet: off (it asks first and lists what stops), nothing in this app goes online by itself.": "Налаштуйте в цій програмі. ШІ/Інтернет: хто відповідає ✨ в редакторі (копіювати текст, перекласти, пояснити, назвати, Приховати особисту інформацію); Вимкнено приховує ці кнопки. Інтернет: вимкнено (спитав спочатку та перелічив, що зупиняється), нічого в цій програмі не йде в Інтернет самостійно.",
  "The AI picked in Settings → AI/Internet: copy the text in the picture, translate it, explain it, or give it a name": "ШІ, вибраний у Налаштуваннях → ШІ/Інтернет: копіювати текст на зображенні, перекласти його, пояснити або дати назву",
  "The picture on a background, with room around it, rounded corners, a shadow and a window frame": "Зображення на тлі, з простором навколо, заокругленими кутами, тінню та рамкою вікна",
  "Gold": "Золотий",
@@ -555,6 +554,8 @@
  "Go to Settings → Tools": "Перейдіть до Налаштування → Інструменти",
  "Screen {1} · {2} × {3} (main)": "Екран {1} · {2} × {3} (основний)",
  "Screen {1} · {2} × {3}": "Екран {1} · {2} × {3}",
+ "Catching screenshots": "Перехоплює знімки екрана",
+ "Not catching screenshots": "Не перехоплює знімки екрана",
  "Let the browser extension hand pages to the app": "Дозволити розширенню браузера передавати сторінки в застосунок",
  "(on this computer only: the app listens on 127.0.0.1 for the extension, which must show the key the app gave it. Off: nothing listens)": "(лише на цьому комп'ютері: застосунок чекає на розширення на 127.0.0.1, і розширення має показати ключ, який дав застосунок. Вимкнено: ніщо не чекає)",
  "Off: nothing listens. Turn it on above.": "Вимкнено: ніщо не чекає. Увімкніть вище."

@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/screenshots/banner.png" alt="aGoldenCapture" width="100%"></p>
+
 # aGoldenCapture
 
 Screenshots, screen recordings and an editor, in the style of ShareX. For Windows and Linux. Everything stays on your
@@ -9,7 +11,7 @@ computer: nothing is uploaded.
 - **Record** the screen or an area as an MP4 video (with the computer's sound if you turn it on), pause and resume it,
   or **Record GIF**: the recording is made into a GIF on your computer.
 - **Keep aGoldenCapture out of captures** (Settings → Recording, off at first): like OBS, the window stays open but never
-  shows up in screenshots or recordings, also not in other apps' captures or screen shares This version turns it off once when it first opens, also if you had it on.
+  shows up in screenshots or recordings, also not in other apps' captures or screen shares. This version turns it off once when it first opens, also if you had it on.
 - **Tools:** pick a colour (copies its code), read a QR code, text from the screen (Windows' own text recognition,
   Windows only).
 - **The editor:** crop, arrows, lines, boxes, circles, pen, highlighter, text, numbered steps, blur and pixelate, with
@@ -224,7 +226,7 @@ download has one.
 
 ## What changed
 
-See [CHANGELOG.md](CHANGELOG.md).
+See [CHANGELOG.md](CHANGELOG.md). In the app: **Settings → Suggest or report a bug** (it opens this page; the app itself sends nothing).
 
 ## Licence
 

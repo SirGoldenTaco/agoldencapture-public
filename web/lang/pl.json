@@ -544,7 +544,6 @@
  "Full screen captures": "Zrzuty pełnego ekranu",
  "Developer mode": "Tryb deweloperski",
  "Load unpacked": "Wczytaj rozpakowane",
- "Set up in this app. AI: who answers ✨ in the editor (copy the text, translate, explain, name it, Hide personal info); Off hides those buttons. Internet: off (it asks first and lists what stops), nothing in this app goes online by itself.": "Konfiguracja w tej aplikacji. AI: kto odpowiada ✨ w edytorze (kopiuj tekst, tłumacz, wyjaśniaj, nadawaj nazwy, Ukryj dane osobowe); Wyłączone ukrywa te przyciski. Internet: wyłączone (zapyta najpierw i pokaże, co blokuje), nic w tej aplikacji nie łączy się z internetem automatycznie.",
  "The AI picked in Settings → AI/Internet: copy the text in the picture, translate it, explain it, or give it a name": "Wybrana w Ustawienia → AI/Internet: AI: kopiuj tekst na obrazie, tłumacz go, wyjaśniaj go lub nadaj mu nazwę",
  "The picture on a background, with room around it, rounded corners, a shadow and a window frame": "Obraz na tle, z marginesem, zaokrąglonymi rogami, cieniem i ramką okna",
  "Gold": "Złoty",
@@ -555,6 +554,8 @@
  "Go to Settings → Tools": "Przejdź do Ustawienia → Narzędzia",
  "Screen {1} · {2} × {3} (main)": "Ekran {1} · {2} × {3} (główny)",
  "Screen {1} · {2} × {3}": "Ekran {1} · {2} × {3}",
+ "Catching screenshots": "Przechwytuje zrzuty ekranu",
+ "Not catching screenshots": "Nie przechwytuje zrzutów ekranu",
  "Let the browser extension hand pages to the app": "Pozwól rozszerzeniu przeglądarki przekazywać strony do aplikacji",
  "(on this computer only: the app listens on 127.0.0.1 for the extension, which must show the key the app gave it. Off: nothing listens)": "(tylko na tym komputerze: aplikacja nasłuchuje na 127.0.0.1 rozszerzenia, które musi pokazać klucz otrzymany od aplikacji. Wyłączone: nic nie nasłuchuje)",
  "Off: nothing listens. Turn it on above.": "Wyłączone: nic nie nasłuchuje. Włącz to powyżej."

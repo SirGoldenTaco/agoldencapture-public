@@ -544,7 +544,6 @@
  "Full screen captures": "Tam ekran yakalamaları",
  "Developer mode": "Geliştirici modu",
  "Load unpacked": "Paketlenmemiş öğe yükle",
- "Set up in this app. AI: who answers ✨ in the editor (copy the text, translate, explain, name it, Hide personal info); Off hides those buttons. Internet: off (it asks first and lists what stops), nothing in this app goes online by itself.": "Bu uygulamada yapılandırın. Yapay Zeka: Düzenleyici'de ✨ ile kim yanıt verir (metni kopyala, çevir, açıkla, adlandır, Kişisel bilgileri gizle); Kapalı bu düğmeleri gizler. İnternet: kapalı (önce sorar ve nelerin durduğunu listeler), bu uygulamada hiçbir şey kendi kendine çevrimiçi olmaz.",
  "The AI picked in Settings → AI/Internet: copy the text in the picture, translate it, explain it, or give it a name": "Ayarlar → AI/İnternet'te seçilen Yapay Zeka: resimdeki metni kopyala, çevir, açıkla veya ona bir ad ver",
  "The picture on a background, with room around it, rounded corners, a shadow and a window frame": "Arka plan üzerinde, etrafında boşluk, yuvarlatılmış köşeler, gölge ve pencere çerçevesi olan resim",
  "Gold": "Altın",
@@ -555,6 +554,8 @@
  "Go to Settings → Tools": "Ayarlar → Araçlar bölümüne gidin",
  "Screen {1} · {2} × {3} (main)": "Ekran {1} · {2} × {3} (ana)",
  "Screen {1} · {2} × {3}": "Ekran {1} · {2} × {3}",
+ "Catching screenshots": "Ekran görüntüleri yakalanıyor",
+ "Not catching screenshots": "Ekran görüntüleri yakalanmıyor",
  "Let the browser extension hand pages to the app": "Tarayıcı uzantısının sayfaları uygulamaya vermesine izin ver",
  "(on this computer only: the app listens on 127.0.0.1 for the extension, which must show the key the app gave it. Off: nothing listens)": "(yalnızca bu bilgisayarda: uygulama 127.0.0.1 üzerinde uzantıyı dinler; uzantı, uygulamanın verdiği anahtarı göstermelidir. Kapalı: hiçbir şey dinlemez)",
  "Off: nothing listens. Turn it on above.": "Kapalı: hiçbir şey dinlemiyor. Yukarıdan açın."

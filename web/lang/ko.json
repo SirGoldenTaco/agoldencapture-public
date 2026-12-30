@@ -544,7 +544,6 @@
  "Full screen captures": "전체 화면 캡처",
  "Developer mode": "개발자 모드",
  "Load unpacked": "압축 해제된 항목 로드",
- "Set up in this app. AI: who answers ✨ in the editor (copy the text, translate, explain, name it, Hide personal info); Off hides those buttons. Internet: off (it asks first and lists what stops), nothing in this app goes online by itself.": "이 앱에서 설정합니다. AI: 편집기에서 답변하는 대상 ✨ (텍스트 복사, 번역, 설명, 이름 붙이기, 개인 정보 숨기기); 끔은 해당 버튼을 숨깁니다. 인터넷: 끔 (먼저 확인하고 중단 사항을 나열), 이 앱의 어떤 항목도 자동으로 인터넷에 연결되지 않습니다.",
  "The AI picked in Settings → AI/Internet: copy the text in the picture, translate it, explain it, or give it a name": "설정 → AI/인터넷에서 선택한 AI: 이미지 내 텍스트 복사, 번역, 설명 또는 이름 붙이기",
  "The picture on a background, with room around it, rounded corners, a shadow and a window frame": "배경 위에 그림자, 둥근 모서리, 창 프레임이 있는 이미지",
  "Gold": "골드",
@@ -555,6 +554,8 @@
  "Go to Settings → Tools": "설정 → 도구로 이동",
  "Screen {1} · {2} × {3} (main)": "화면 {1} · {2} × {3} (주)",
  "Screen {1} · {2} × {3}": "화면 {1} · {2} × {3}",
+ "Catching screenshots": "스크린샷 받는 중",
+ "Not catching screenshots": "스크린샷을 받지 않음",
  "Let the browser extension hand pages to the app": "브라우저 확장 프로그램이 앱에 페이지를 넘길 수 있게 하기",
  "(on this computer only: the app listens on 127.0.0.1 for the extension, which must show the key the app gave it. Off: nothing listens)": "(이 컴퓨터에서만: 앱이 127.0.0.1에서 확장 프로그램을 기다리며, 확장 프로그램은 앱이 준 키를 보여야 합니다. 끄면: 아무것도 기다리지 않습니다)",
  "Off: nothing listens. Turn it on above.": "꺼짐: 아무것도 기다리지 않습니다. 위에서 켜세요."

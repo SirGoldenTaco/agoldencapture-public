@@ -544,7 +544,6 @@
  "Full screen captures": "Снимки всего экрана",
  "Developer mode": "Режим разработчика",
  "Load unpacked": "Загрузить распакованное",
- "Set up in this app. AI: who answers ✨ in the editor (copy the text, translate, explain, name it, Hide personal info); Off hides those buttons. Internet: off (it asks first and lists what stops), nothing in this app goes online by itself.": "Настройка в этом приложении. ИИ: кто отвечает ✨ в редакторе (копировать текст, переводить, объяснять, называть, Скрыть личную информацию); Выкл скрывает эти кнопки. Интернет: выкл (спрашивает сначала и показывает, что останавливает), ничего в этом приложении не уходит в интернет само.",
  "The AI picked in Settings → AI/Internet: copy the text in the picture, translate it, explain it, or give it a name": "ИИ, выбранный в Настройки → ИИ/Интернет: копировать текст на картинке, переводить, объяснять или называть",
  "The picture on a background, with room around it, rounded corners, a shadow and a window frame": "Изображение на фоне, с отступами по краям, скруглёнными углами, тенью и рамкой окна",
  "Gold": "Золотой",
@@ -555,6 +554,8 @@
  "Go to Settings → Tools": "Перейдите в Настройки → Инструменты",
  "Screen {1} · {2} × {3} (main)": "Экран {1} · {2} × {3} (основной)",
  "Screen {1} · {2} × {3}": "Экран {1} · {2} × {3}",
+ "Catching screenshots": "Ловит скриншоты",
+ "Not catching screenshots": "Не ловит скриншоты",
  "Let the browser extension hand pages to the app": "Разрешить расширению браузера передавать страницы в приложение",
  "(on this computer only: the app listens on 127.0.0.1 for the extension, which must show the key the app gave it. Off: nothing listens)": "(только на этом компьютере: приложение ждёт расширение на 127.0.0.1, и расширение должно показать ключ, выданный приложением. Выключено: ничего не ждёт)",
  "Off: nothing listens. Turn it on above.": "Выключено: ничего не ждёт. Включите выше."

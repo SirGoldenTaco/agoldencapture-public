@@ -31,7 +31,6 @@ const madeSet = (on) => { try { localStorage.setItem("agMadeWith", on ? "1" : "0
   for (const id of ["sMadeWith"]) { const i = document.getElementById(id); if (i) i.checked = on; }
   const bx = document.querySelector("#agMadeBox input"); if (bx) bx.checked = on; };      // Settings → Sharing and the tick box stay the same
 const madeLine = () => "Made with " + MADE.app + " · " + MADE.link;
-const madeText = (t) => madeOn() ? String(t).replace(/\s+$/, "") + "\n\n" + madeLine() : t;
 /* the line on a small plate in the bottom-right corner of a picture, in the app's own look */
 async function madeStamp(blob, type) {
   if (!madeOn() || !blob || (blob.type && !/^image\/(png|jpeg|webp)$/.test(blob.type))) return blob;   // pictures only (an animated GIF or a video is left as it is)
@@ -1237,10 +1236,11 @@ function qualBlock(box, cur, phone, set) {
 }
 function drawPhone() {}
 
+addEventListener("agphone", () => drawActions());      // the new Android look: line icons
 const WIN_ONLY = () => (ST && ST.platform === "linux" ? ["window", "ocr", "scroll"] : []);
 function drawActions() {
   const box = $("capActs"); box.textContent = "";
-  const add = (icon, name, hintText, key, fn) => { const b = el("button", "act"); b.type = "button"; b.dataset.k = name; b.appendChild(el("i", null, icon)); const t = el("span"); t.appendChild(document.createTextNode(name)); const sm = el("small", null, hintText); if (key) { sm.appendChild(document.createTextNode(" ")); sm.appendChild(el("kbd", null, key)); } t.appendChild(sm); b.appendChild(t); b.onclick = fn; box.appendChild(b); };
+  const add = (icon, name, hintText, key, fn) => { const b = el("button", "act"); b.type = "button"; b.dataset.k = name; const ic = el("i", null, icon); if (window.agPhone && agPhone.on) { ic.innerHTML = agPhone.icon(icon); ic.style.color = "var(--dim)"; } b.appendChild(ic); const t = el("span"); t.appendChild(document.createTextNode(name)); const sm = el("small", null, hintText); if (key) { sm.appendChild(document.createTextNode(" ")); sm.appendChild(el("kbd", null, key)); } t.appendChild(sm); b.appendChild(t); b.onclick = fn; box.appendChild(b); };
   if (DESK) {
     for (const [mode, icon, name, hintText] of ACTIONS.filter((a) => !WIN_ONLY().includes(a[0]))) add(icon, name, hintText, ST && ST.settings.hotkeys[mode] && !ST.hotkeyFail[mode] ? ST.settings.hotkeys[mode] : "", () => cap("capture", { mode }).catch((e) => toast(plain(e), true)));
     add("📜", "Full page", "A whole web page: the browser extension's button", "Alt+Shift+P", () => { show("set"); setTimeout(() => { const c = $("extCard"); if (c) { c.scrollIntoView({ block: "center" }); c.classList.add("flashOnce"); setTimeout(() => c.classList.remove("flashOnce"), 1600); } }, 200); });
